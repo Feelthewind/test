@@ -1,5 +1,5 @@
 import { Order, createOrder as domainCreateOrder, applyDiscount, cancelOrder as domainCancelOrder, ErrOrderNotFound } from '../domain/order.js';
-import { ErrProductNotFound, ErrOutOfStock } from '../domain/product.js';
+import { Product, ErrProductNotFound, ErrOutOfStock } from '../domain/product.js';
 import { ErrCouponNotFound, validateCoupon } from '../domain/coupon.js';
 import { OrderRepository, ProductRepository, CouponRepository } from '../repository/interfaces.js';
 
@@ -28,15 +28,15 @@ export class OrderService {
 
   async createOrder(req: CreateOrderRequest): Promise<CreateOrderResponse> {
     // 1. 각 상품 조회 및 재고 확인
-    const products = [];
+    const products: Product[] = [];
     for (const item of req.items) {
       const product = await this.productRepo.findById(item.productId);
       if (!product) {
-        throw ErrProductNotFound;
+        throw ErrProductNotFound();
       }
       const stock = await this.productRepo.checkStock(item.productId);
       if (stock < item.quantity) {
-        throw ErrOutOfStock;
+        throw ErrOutOfStock();
       }
       products.push(product);
     }
@@ -46,7 +46,7 @@ export class OrderService {
     if (req.couponCode) {
       const coupon = await this.couponRepo.findByCode(req.couponCode);
       if (!coupon) {
-        throw ErrCouponNotFound;
+        throw ErrCouponNotFound();
       }
       validateCoupon(coupon);
       couponPercent = coupon.percent;
@@ -95,7 +95,7 @@ export class OrderService {
   async cancelOrder(orderId: string): Promise<void> {
     const order = await this.orderRepo.findById(orderId);
     if (!order) {
-      throw ErrOrderNotFound;
+      throw ErrOrderNotFound();
     }
     const cancelled = domainCancelOrder(order);
     await this.orderRepo.update(cancelled);

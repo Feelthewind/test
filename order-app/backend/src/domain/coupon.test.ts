@@ -1,5 +1,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { validateCoupon, CouponError, Coupon } from "./coupon.js";
+import { validateCoupon, useCoupon, CouponError, Coupon } from "./coupon.js";
+
+function createCoupon(overrides?: Partial<Coupon>): Coupon {
+  return {
+    code: "TEST",
+    percent: 10,
+    expiresAt: new Date("2099-01-01"),
+    used: false,
+    ...overrides,
+  };
+}
 
 describe("validateCoupon", () => {
   const NOW = new Date("2024-01-15T12:00:00Z");
@@ -14,68 +24,45 @@ describe("validateCoupon", () => {
   });
 
   it("유효한 쿠폰은 에러를 던지지 않는다", () => {
-    const coupon: Coupon = {
-      code: "SAVE20",
-      percent: 20,
-      expiresAt: new Date("2024-01-16T12:00:00Z"),
-      used: false,
-    };
+    const coupon = createCoupon();
 
     expect(() => validateCoupon(coupon)).not.toThrow();
   });
 
   it("만료된 쿠폰은 에러를 던진다", () => {
-    const coupon: Coupon = {
-      code: "OLD",
-      percent: 20,
-      expiresAt: new Date("2024-01-14T12:00:00Z"),
-      used: false,
-    };
+    const coupon = createCoupon({ expiresAt: new Date("2024-01-14") });
 
-    expect(() => validateCoupon(coupon)).toThrow(CouponError);
+    expect(() => validateCoupon(coupon)).toThrow("Coupon expired");
   });
 
   it("이미 사용된 쿠폰은 에러를 던진다", () => {
-    const coupon: Coupon = {
-      code: "USED",
-      percent: 20,
-      expiresAt: new Date("2024-01-16T12:00:00Z"),
-      used: true,
-    };
+    const coupon = createCoupon({ used: true });
 
-    expect(() => validateCoupon(coupon)).toThrow(CouponError);
+    expect(() => validateCoupon(coupon)).toThrow("Coupon already used");
   });
 
   it("만료 시각이 정확히 현재 시각과 같으면 유효하다", () => {
-    const coupon: Coupon = {
-      code: "BOUNDARY",
-      percent: 10,
-      expiresAt: new Date(NOW),
-      used: false,
-    };
+    const coupon = createCoupon({ expiresAt: new Date(NOW) });
 
     expect(() => validateCoupon(coupon)).not.toThrow();
   });
 
   it("만료되고 사용된 쿠폰은 만료 에러를 우선 던진다", () => {
-    const coupon: Coupon = {
-      code: "BOTH",
-      percent: 10,
-      expiresAt: new Date("2024-01-14T12:00:00Z"),
+    const coupon = createCoupon({
+      expiresAt: new Date("2024-01-14"),
       used: true,
-    };
+    });
 
-    const err = getCouponError(() => validateCoupon(coupon));
-    expect(err.code).toBe("COUPON_EXPIRED");
+    expect(() => validateCoupon(coupon)).toThrow("Coupon expired");
   });
 });
 
-function getCouponError(fn: () => void): CouponError {
-  try {
-    fn();
-    throw new Error("Expected CouponError to be thrown");
-  } catch (e) {
-    if (e instanceof CouponError) return e;
-    throw e;
-  }
-}
+describe("useCoupon", () => {
+  it("미사용 쿠폰을 사용하면 used가 true인 쿠폰을 반환한다", () => {
+    const coupon = createCoupon();
+
+    const result = useCoupon(coupon);
+
+    expect(result.used).toBe(true);
+  });
+});

@@ -27,3 +27,11 @@ export function validateCoupon(coupon: Coupon, now: Date = new Date()): void {
     throw ErrCouponUsed();
   }
 }
+
+export function useCoupon(coupon: Coupon): Coupon {
+  validateCoupon(coupon);
+  return {
+    ...coupon,
+    used: true,
+  };
+}

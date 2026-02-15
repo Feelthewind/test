@@ -6,18 +6,14 @@ export class DomainError extends Error {
   }
 }
 
-export const ErrEmptyOrder = new DomainError(
-  "Order must have at least one item",
-  "EMPTY_ORDER"
-);
-export const ErrInvalidQuantity = new DomainError(
-  "Quantity must be greater than 0",
-  "INVALID_QUANTITY"
-);
-export const ErrInvalidDiscount = new DomainError(
-  "Discount must be between 0 and 100",
-  "INVALID_DISCOUNT"
-);
+export const ErrEmptyOrder = () =>
+  new DomainError("Order must have at least one item", "EMPTY_ORDER");
+export const ErrInvalidQuantity = () =>
+  new DomainError("Quantity must be greater than 0", "INVALID_QUANTITY");
+export const ErrInvalidDiscount = () =>
+  new DomainError("Discount must be between 0 and 100", "INVALID_DISCOUNT");
+export const ErrOrderNotFound = () =>
+  new DomainError("Order not found", "ORDER_NOT_FOUND");
 
 export type OrderStatus = "PENDING" | "CONFIRMED" | "CANCELLED";
 
@@ -41,12 +37,12 @@ export interface Order {
 
 export function createOrder(userId: string, items: OrderItem[]): Order {
   if (items.length === 0) {
-    throw ErrEmptyOrder;
+    throw ErrEmptyOrder();
   }
 
   for (const item of items) {
     if (item.quantity <= 0) {
-      throw ErrInvalidQuantity;
+      throw ErrInvalidQuantity();
     }
   }
 
@@ -69,7 +65,7 @@ export function createOrder(userId: string, items: OrderItem[]): Order {
 
 export function applyDiscount(order: Order, discount: number): Order {
   if (discount < 0 || discount > 100) {
-    throw ErrInvalidDiscount;
+    throw ErrInvalidDiscount();
   }
 
   return {

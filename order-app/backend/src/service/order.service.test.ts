@@ -4,8 +4,8 @@ import { OrderService, CreateOrderRequest } from './order.service.js';
 import { PostgresOrderRepository } from '../repository/order.repo.js';
 import { PostgresProductRepository } from '../repository/product.repo.js';
 import { PostgresCouponRepository } from '../repository/coupon.repo.js';
-import { ErrOutOfStock, ErrProductNotFound } from '../domain/product.js';
-import { ErrCouponExpired, ErrCouponNotFound } from '../domain/coupon.js';
+import { ProductError } from '../domain/product.js';
+import { CouponError } from '../domain/coupon.js';
 
 describe('OrderService', () => {
   let service: OrderService;
@@ -95,7 +95,7 @@ describe('OrderService', () => {
         items: [{ productId: 'low-stock', quantity: 5 }],
       };
 
-      await expect(service.createOrder(req)).rejects.toThrow(ErrOutOfStock);
+      await expect(service.createOrder(req)).rejects.toThrow("Product out of stock");
     });
 
     it('없는 상품이면 에러를 던진다', async () => {
@@ -104,7 +104,7 @@ describe('OrderService', () => {
         items: [{ productId: 'nonexistent', quantity: 1 }],
       };
 
-      await expect(service.createOrder(req)).rejects.toThrow(ErrProductNotFound);
+      await expect(service.createOrder(req)).rejects.toThrow("Product not found");
     });
 
     it('쿠폰을 적용한다', async () => {
@@ -153,7 +153,7 @@ describe('OrderService', () => {
         items: [{ productId: 'prod-1', quantity: 1 }],
       };
 
-      await expect(service.createOrder(req)).rejects.toThrow(ErrCouponExpired);
+      await expect(service.createOrder(req)).rejects.toThrow("Coupon expired");
     });
 
     it('없는 쿠폰은 에러를 던진다', async () => {
@@ -170,7 +170,7 @@ describe('OrderService', () => {
         items: [{ productId: 'prod-1', quantity: 1 }],
       };
 
-      await expect(service.createOrder(req)).rejects.toThrow(ErrCouponNotFound);
+      await expect(service.createOrder(req)).rejects.toThrow("Coupon not found");
     });
   });
 
