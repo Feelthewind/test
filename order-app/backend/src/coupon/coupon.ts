@@ -13,7 +13,9 @@ export const ErrCouponUsed = () =>
   new CouponError("Coupon already used", "COUPON_USED");
 
 export interface Coupon {
+  id: string;
   code: string;
+  userId: string;
   percent: number;
   expiresAt: Date;
   used: boolean;

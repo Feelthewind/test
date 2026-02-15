@@ -3,7 +3,9 @@ import { validateCoupon, useCoupon, ErrCouponExpired, ErrCouponUsed, Coupon } fr
 
 function createCoupon(overrides?: Partial<Coupon>): Coupon {
   return {
+    id: "coupon-1",
     code: "TEST",
+    userId: "user-1",
     percent: 10,
     expiresAt: new Date("2099-01-01"),
     used: false,
