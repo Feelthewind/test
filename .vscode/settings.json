@@ -1,0 +1,5 @@
+{
+  "jest.enable": false,
+  "jest.autoRun": "off",
+  "vitest.rootConfig": "order-app/backend/vitest.config.ts"
+}
