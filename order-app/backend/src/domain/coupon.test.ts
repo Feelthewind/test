@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { validateCoupon, useCoupon, CouponError, Coupon } from "./coupon.js";
+import { validateCoupon, useCoupon, ErrCouponExpired, ErrCouponUsed, Coupon } from "./coupon.js";
 
 function createCoupon(overrides?: Partial<Coupon>): Coupon {
   return {
@@ -32,13 +32,13 @@ describe("validateCoupon", () => {
   it("만료된 쿠폰은 에러를 던진다", () => {
     const coupon = createCoupon({ expiresAt: new Date("2024-01-14") });
 
-    expect(() => validateCoupon(coupon)).toThrow("Coupon expired");
+    expect(() => validateCoupon(coupon)).toThrow(ErrCouponExpired());
   });
 
   it("이미 사용된 쿠폰은 에러를 던진다", () => {
     const coupon = createCoupon({ used: true });
 
-    expect(() => validateCoupon(coupon)).toThrow("Coupon already used");
+    expect(() => validateCoupon(coupon)).toThrow(ErrCouponUsed());
   });
 
   it("만료 시각이 정확히 현재 시각과 같으면 유효하다", () => {
@@ -53,7 +53,7 @@ describe("validateCoupon", () => {
       used: true,
     });
 
-    expect(() => validateCoupon(coupon)).toThrow("Coupon expired");
+    expect(() => validateCoupon(coupon)).toThrow(ErrCouponExpired());
   });
 });
 
