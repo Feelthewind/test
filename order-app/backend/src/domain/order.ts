@@ -14,6 +14,10 @@ export const ErrInvalidQuantity = new DomainError(
   "Quantity must be greater than 0",
   "INVALID_QUANTITY"
 );
+export const ErrInvalidDiscount = new DomainError(
+  "Discount must be between 0 and 100",
+  "INVALID_DISCOUNT"
+);
 
 export type OrderStatus = "PENDING" | "CONFIRMED" | "CANCELLED";
 
@@ -63,6 +67,14 @@ export function createOrder(userId: string, items: OrderItem[]): Order {
   };
 }
 
-export function applyDiscount(order: Order, percent: number): Order {
-  throw new Error("Not implemented");
+export function applyDiscount(order: Order, discount: number): Order {
+  if (discount < 0 || discount > 100) {
+    throw ErrInvalidDiscount;
+  }
+
+  return {
+    ...order,
+    discount,
+    finalAmount: Math.floor(order.totalAmount * (1 - discount / 100)),
+  };
 }
