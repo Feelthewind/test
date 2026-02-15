@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { applyDiscount, createOrder, OrderItem } from "./order.js";
+import { applyDiscount, cancelOrder, createOrder, OrderItem } from "./order.js";
 
 describe("createOrder", () => {
   it("총액을 올바르게 계산한다", () => {
@@ -93,5 +93,28 @@ describe("applyDiscount", () => {
     expect(() => applyDiscount(order, 101)).toThrow(
       expect.objectContaining({ code: "INVALID_DISCOUNT" })
     );
+  });
+});
+
+describe("cancelOrder", () => {
+  let order: ReturnType<typeof createOrder>;
+
+  beforeEach(() => {
+    order = createOrder("user-123", [
+      { productId: "A", name: "상품A", price: 10000, quantity: 1 },
+    ]);
+  });
+
+  it("주문을 취소한다", () => {
+    const cancelled = cancelOrder(order);
+
+    expect(cancelled.status).toBe("CANCELLED");
+  });
+
+  it("이미 취소된 주문을 다시 취소하면 동일한 객체를 반환한다", () => {
+    const cancelled = cancelOrder(order);
+    const cancelledAgain = cancelOrder(cancelled);
+
+    expect(cancelledAgain).toBe(cancelled);
   });
 });

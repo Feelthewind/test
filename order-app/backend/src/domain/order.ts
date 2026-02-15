@@ -22,21 +22,21 @@ export const ErrInvalidDiscount = new DomainError(
 export type OrderStatus = "PENDING" | "CONFIRMED" | "CANCELLED";
 
 export interface OrderItem {
-  productId: string;
-  name: string;
-  price: number;
-  quantity: number;
+  readonly productId: string;
+  readonly name: string;
+  readonly price: number;
+  readonly quantity: number;
 }
 
 export interface Order {
-  id: string;
-  userId: string;
-  items: OrderItem[];
-  totalAmount: number;
-  discount: number;
-  finalAmount: number;
-  status: OrderStatus;
-  createdAt: Date;
+  readonly id: string;
+  readonly userId: string;
+  readonly items: readonly OrderItem[];
+  readonly totalAmount: number;
+  readonly discount: number;
+  readonly finalAmount: number;
+  readonly status: OrderStatus;
+  readonly createdAt: Date;
 }
 
 export function createOrder(userId: string, items: OrderItem[]): Order {
@@ -76,5 +76,16 @@ export function applyDiscount(order: Order, discount: number): Order {
     ...order,
     discount,
     finalAmount: Math.floor(order.totalAmount * (1 - discount / 100)),
+  };
+}
+
+export function cancelOrder(order: Order): Order {
+  if (order.status === "CANCELLED") {
+    return order;
+  }
+
+  return {
+    ...order,
+    status: "CANCELLED",
   };
 }
