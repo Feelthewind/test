@@ -7,10 +7,12 @@ import { MikroOrderRepository } from "./order.repo.mikro.js";
 import { Product, ErrProductNotFound } from "../product/product.js";
 import { ProductSchema } from "../product/product.entity.js";
 import { MikroProductRepository } from "../product/product.repo.mikro.js";
+import { ProductService } from "../product/product.service.js";
 import { Coupon, ErrCouponNotFound } from "../coupon/coupon.js";
 import { CouponSchema } from "../coupon/coupon.entity.js";
 import { MikroCouponRepository } from "../coupon/coupon.repo.mikro.js";
 import { createTestORM } from "../test/create-test-orm.js";
+import { MikroTransactionManager } from "../transaction.mikro.js";
 
 const ITEMS: OrderItemInput[] = [
   { productId: "p-1", quantity: 2 },
@@ -42,9 +44,9 @@ describe("OrderService", () => {
     couponRepo = new MikroCouponRepository(orm.em);
     service = new OrderService(
       new MikroOrderRepository(orm.em),
-      productRepo,
+      new ProductService(productRepo),
       couponRepo,
-      orm.em,
+      new MikroTransactionManager(orm.em),
     );
   });
 

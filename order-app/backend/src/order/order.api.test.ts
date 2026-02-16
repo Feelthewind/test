@@ -5,6 +5,7 @@ import { MikroORM } from "@mikro-orm/postgresql";
 import { Product } from "../product/product.js";
 import { ProductSchema } from "../product/product.entity.js";
 import { MikroProductRepository } from "../product/product.repo.mikro.js";
+import { ProductService } from "../product/product.service.js";
 import { Coupon } from "../coupon/coupon.js";
 import { CouponSchema } from "../coupon/coupon.entity.js";
 import { MikroCouponRepository } from "../coupon/coupon.repo.mikro.js";
@@ -14,6 +15,7 @@ import { OrderService } from "./order.service.js";
 import { createOrderController } from "./order.controller.js";
 import { createTestORM } from "../test/create-test-orm.js";
 import { errorHandler } from "../app.js";
+import { MikroTransactionManager } from "../transaction.mikro.js";
 
 describe("Order API", () => {
   let orm: MikroORM;
@@ -41,9 +43,9 @@ describe("Order API", () => {
     couponRepo = new MikroCouponRepository(orm.em);
     const orderService = new OrderService(
       new MikroOrderRepository(orm.em),
-      productRepo,
+      new ProductService(productRepo),
       couponRepo,
-      orm.em,
+      new MikroTransactionManager(orm.em),
     );
     app = express();
     app.use(express.json());

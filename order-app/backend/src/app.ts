@@ -11,6 +11,7 @@ import { createCouponController } from "./coupon/coupon.controller.js";
 import { OrderService } from "./order/order.service.js";
 import { MikroOrderRepository } from "./order/order.repo.mikro.js";
 import { createOrderController } from "./order/order.controller.js";
+import { MikroTransactionManager } from "./transaction.mikro.js";
 
 const HTTP_STATUS: Record<string, number> = {
   PRODUCT_NOT_FOUND: 404,
@@ -19,6 +20,10 @@ const HTTP_STATUS: Record<string, number> = {
   OUT_OF_STOCK: 409,
   COUPON_EXPIRED: 409,
   COUPON_USED: 409,
+  EMPTY_ORDER: 400,
+  INVALID_QUANTITY: 400,
+  INVALID_AMOUNT: 400,
+  INVALID_DISCOUNT: 400,
 };
 
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
@@ -50,10 +55,13 @@ export function createApp(em: EntityManager) {
   const productRepo = new MikroProductRepository(em);
   const couponRepo = new MikroCouponRepository(em);
   const orderRepo = new MikroOrderRepository(em);
+  const txManager = new MikroTransactionManager(em);
 
-  app.use(createProductController(new ProductService(productRepo)));
+  const productService = new ProductService(productRepo);
+
+  app.use(createProductController(productService));
   app.use(createCouponController(new CouponService(couponRepo)));
-  app.use(createOrderController(new OrderService(orderRepo, productRepo, couponRepo, em)));
+  app.use(createOrderController(new OrderService(orderRepo, productService, couponRepo, txManager)));
 
   app.use(errorHandler);
 

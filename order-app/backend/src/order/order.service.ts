@@ -1,11 +1,10 @@
 import { v4 as uuid } from "uuid";
-import { EntityManager } from "@mikro-orm/postgresql";
 import { Order, OrderItem, ErrOrderNotFound } from "./order.js";
 import { OrderRepository } from "./order.repo.interface.js";
 import { ErrCouponNotFound } from "../coupon/coupon.js";
 import { CouponRepository } from "../coupon/coupon.repo.interface.js";
-import { ErrProductNotFound } from "../product/product.js";
-import { ProductRepository } from "../product/product.repo.interface.js";
+import { ProductService } from "../product/product.service.js";
+import { TransactionManager } from "../transaction.js";
 
 export interface OrderItemInput {
   productId: string;
@@ -15,13 +14,13 @@ export interface OrderItemInput {
 export class OrderService {
   constructor(
     private repo: OrderRepository,
-    private productRepo: ProductRepository,
+    private productService: ProductService,
     private couponRepo: CouponRepository,
-    private em: EntityManager,
+    private txManager: TransactionManager,
   ) {}
 
   async placeOrder(userId: string, items: OrderItemInput[]): Promise<Order> {
-    return this.em.transactional(async () => {
+    return this.txManager.transactional(async () => {
       const orderItems = await this.resolveItems(items);
       const order = Order.create(uuid(), userId, orderItems);
       await this.repo.create(order);
@@ -30,7 +29,7 @@ export class OrderService {
   }
 
   async placeOrderWithCoupon(userId: string, items: OrderItemInput[], couponCode: string): Promise<Order> {
-    return this.em.transactional(async () => {
+    return this.txManager.transactional(async () => {
       const coupon = await this.couponRepo.findByCodeAndUserId(couponCode, userId);
       if (!coupon) {
         throw ErrCouponNotFound();
@@ -70,11 +69,7 @@ export class OrderService {
   private async resolveItems(items: OrderItemInput[]): Promise<OrderItem[]> {
     const orderItems: OrderItem[] = [];
     for (const item of items) {
-      const product = await this.productRepo.findById(item.productId);
-      if (!product) {
-        throw ErrProductNotFound();
-      }
-      product.decreaseStock(item.quantity);
+      const product = await this.productService.decreaseStock(item.productId, item.quantity);
       orderItems.push({
         productId: product.id,
         name: product.name,
