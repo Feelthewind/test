@@ -5,6 +5,12 @@ import { AppError } from "./error.js";
 import { ProductService } from "./product/product.service.js";
 import { MikroProductRepository } from "./product/product.repo.mikro.js";
 import { createProductController } from "./product/product.controller.js";
+import { CouponService } from "./coupon/coupon.service.js";
+import { MikroCouponRepository } from "./coupon/coupon.repo.mikro.js";
+import { createCouponController } from "./coupon/coupon.controller.js";
+import { OrderService } from "./order/order.service.js";
+import { MikroOrderRepository } from "./order/order.repo.mikro.js";
+import { createOrderController } from "./order/order.controller.js";
 
 const HTTP_STATUS: Record<string, number> = {
   PRODUCT_NOT_FOUND: 404,
@@ -41,8 +47,13 @@ export function createApp(em: EntityManager) {
   const app = express();
   app.use(express.json());
 
-  const productService = new ProductService(new MikroProductRepository(em));
-  app.use(createProductController(productService));
+  const productRepo = new MikroProductRepository(em);
+  const couponRepo = new MikroCouponRepository(em);
+  const orderRepo = new MikroOrderRepository(em);
+
+  app.use(createProductController(new ProductService(productRepo)));
+  app.use(createCouponController(new CouponService(couponRepo)));
+  app.use(createOrderController(new OrderService(orderRepo, couponRepo, em)));
 
   app.use(errorHandler);
 

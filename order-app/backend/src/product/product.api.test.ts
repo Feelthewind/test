@@ -2,6 +2,8 @@ import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
 import request from "supertest";
 import { MikroORM } from "@mikro-orm/postgresql";
 import { ProductSchema } from "./product.entity.js";
+import { CouponSchema } from "../coupon/coupon.entity.js";
+import { OrderSchema } from "../order/order.entity.js";
 import { createTestORM } from "../test/create-test-orm.js";
 import { createApp } from "../app.js";
 
@@ -10,7 +12,7 @@ describe("Product API", () => {
   let app: ReturnType<typeof createApp>;
 
   beforeAll(async () => {
-    orm = await createTestORM([ProductSchema]);
+    orm = await createTestORM([ProductSchema, CouponSchema, OrderSchema]);
     app = createApp(orm.em);
   });
 
