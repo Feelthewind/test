@@ -19,12 +19,13 @@ export class ProductService {
     return product;
   }
 
-  async decreaseStock(id: string, amount: number): Promise<void> {
+  async decreaseStock(id: string, amount: number): Promise<Product> {
     const product = await this.repo.findById(id);
     if (!product) {
       throw ErrProductNotFound();
     }
     product.decreaseStock(amount);
     await this.repo.update(product);
+    return product;
   }
 }

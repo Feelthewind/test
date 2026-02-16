@@ -1,9 +1,6 @@
-export class ProductError extends Error {
-  constructor(message: string, public code: string) {
-    super(message);
-    this.name = "ProductError";
-  }
-}
+import { AppError } from "../error.js";
+
+export class ProductError extends AppError {}
 
 export const ErrProductNotFound = () =>
   new ProductError("Product not found", "PRODUCT_NOT_FOUND");

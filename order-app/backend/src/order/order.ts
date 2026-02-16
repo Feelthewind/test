@@ -1,10 +1,7 @@
 import { v4 as uuid } from "uuid";
+import { AppError } from "../error.js";
 
-export class DomainError extends Error {
-  constructor(message: string, public code: string) {
-    super(message);
-  }
-}
+export class DomainError extends AppError {}
 
 export const ErrEmptyOrder = () =>
   new DomainError("Order must have at least one item", "EMPTY_ORDER");

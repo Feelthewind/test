@@ -1,9 +1,6 @@
-export class CouponError extends Error {
-  constructor(message: string, public code: string) {
-    super(message);
-    this.name = "CouponError";
-  }
-}
+import { AppError } from "../error.js";
+
+export class CouponError extends AppError {}
 
 export const ErrCouponNotFound = () =>
   new CouponError("Coupon not found", "COUPON_NOT_FOUND");
