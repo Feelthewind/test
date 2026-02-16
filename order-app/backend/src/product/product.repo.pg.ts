@@ -21,12 +21,7 @@ export class PostgresProductRepository implements ProductRepository {
       return null;
     }
     const row = result.rows[0];
-    return {
-      id: row.id,
-      name: row.name,
-      price: row.price,
-      stock: row.stock,
-    };
+    return new Product(row.id, row.name, row.price, row.stock);
   }
 
   async update(product: Product): Promise<void> {

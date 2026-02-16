@@ -12,23 +12,21 @@ export const ErrOutOfStock = () =>
 export const ErrInvalidAmount = () =>
   new ProductError("Invalid amount", "INVALID_AMOUNT");
 
-export interface Product {
-  id: string;
-  name: string;
-  price: number;
-  stock: number;
-}
+export class Product {
+  constructor(
+    public id: string,
+    public name: string,
+    public price: number,
+    public stock: number,
+  ) {}
 
-export function decreaseStock(product: Product, amount: number): Product {
-  if (amount < 0) {
-    throw ErrInvalidAmount();
+  decreaseStock(amount: number): void {
+    if (amount < 0) {
+      throw ErrInvalidAmount();
+    }
+    if (this.stock - amount < 0) {
+      throw ErrOutOfStock();
+    }
+    this.stock -= amount;
   }
-  const newStock = product.stock - amount;
-  if (newStock < 0) {
-    throw ErrOutOfStock();
-  }
-  return {
-    ...product,
-    stock: newStock,
-  };
 }

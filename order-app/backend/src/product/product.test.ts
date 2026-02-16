@@ -1,36 +1,32 @@
 import { describe, it, expect } from "vitest";
-import { decreaseStock, ErrOutOfStock, ErrInvalidAmount, Product } from "./product.js";
+import { ErrOutOfStock, ErrInvalidAmount, Product } from "./product.js";
 
 function createProduct(overrides?: Partial<Product>): Product {
-  return {
-    id: "product-1",
-    name: "테스트 상품",
-    price: 10000,
-    stock: 10,
-    ...overrides,
-  };
+  const defaults = { id: "product-1", name: "테스트 상품", price: 10000, stock: 10 };
+  const props = { ...defaults, ...overrides };
+  return new Product(props.id, props.name, props.price, props.stock);
 }
 
 describe("decreaseStock", () => {
-  it("재고보다 적은 수량을 차감하면 차감된 상품을 반환한다", () => {
+  it("재고보다 적은 수량을 차감하면 재고가 줄어든다", () => {
     const product = createProduct();
-    const decreased = decreaseStock(product, 5);
-    expect(decreased.stock).toBe(5);
+    product.decreaseStock(5);
+    expect(product.stock).toBe(5);
   });
 
-  it("재고와 동일한 수량을 차감하면 재고가 0인 상품을 반환한다", () => {
+  it("재고와 동일한 수량을 차감하면 재고가 0이 된다", () => {
     const product = createProduct();
-    const decreased = decreaseStock(product, 10);
-    expect(decreased.stock).toBe(0);
+    product.decreaseStock(10);
+    expect(product.stock).toBe(0);
   });
 
   it("재고보다 많은 수량을 차감하면 ErrOutOfStock 에러를 던진다", () => {
     const product = createProduct();
-    expect(() => decreaseStock(product, 11)).toThrow(ErrOutOfStock());
+    expect(() => product.decreaseStock(11)).toThrow(ErrOutOfStock());
   });
 
   it("차감 수량이 음수이면 ErrInvalidAmount 에러를 던진다", () => {
     const product = createProduct();
-    expect(() => decreaseStock(product, -1)).toThrow(ErrInvalidAmount());
+    expect(() => product.decreaseStock(-1)).toThrow(ErrInvalidAmount());
   });
 });

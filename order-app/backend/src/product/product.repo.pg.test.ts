@@ -4,13 +4,9 @@ import { PostgresProductRepository } from "./product.repo.pg.js";
 import { Product } from "./product.js";
 
 function createProduct(overrides?: Partial<Product>): Product {
-  return {
-    id: "product-1",
-    name: "테스트 상품",
-    price: 10000,
-    stock: 10,
-    ...overrides,
-  };
+  const defaults = { id: "product-1", name: "테스트 상품", price: 10000, stock: 10 };
+  const props = { ...defaults, ...overrides };
+  return new Product(props.id, props.name, props.price, props.stock);
 }
 
 describe("PostgresProductRepository", () => {
@@ -79,7 +75,7 @@ describe("PostgresProductRepository", () => {
       const product = createProduct();
       await repo.create(product);
 
-      const updated = { ...product, stock: 5 };
+      const updated = new Product(product.id, product.name, product.price, 5);
       await repo.update(updated);
 
       const found = await repo.findById(product.id);
