@@ -1,0 +1,101 @@
+{
+  "create": [
+    {
+      "name": "총액을 올바르게 계산",
+      "input": {
+        "items": [
+          { "productId": "A", "name": "상품A", "price": 10000, "quantity": 2 },
+          { "productId": "B", "name": "상품B", "price": 5000, "quantity": 1 }
+        ]
+      },
+      "expected": { "ok": true, "totalAmount": 25000, "finalAmount": 25000, "discount": 0, "status": "PENDING" }
+    },
+    {
+      "name": "단일 상품",
+      "input": {
+        "items": [
+          { "productId": "A", "name": "상품A", "price": 15000, "quantity": 3 }
+        ]
+      },
+      "expected": { "ok": true, "totalAmount": 45000, "finalAmount": 45000, "discount": 0, "status": "PENDING" }
+    },
+    {
+      "name": "빈 아이템",
+      "input": { "items": [] },
+      "expected": { "ok": false, "error": "EMPTY_ORDER" }
+    },
+    {
+      "name": "수량이 0",
+      "input": {
+        "items": [{ "productId": "A", "name": "상품A", "price": 10000, "quantity": 0 }]
+      },
+      "expected": { "ok": false, "error": "INVALID_QUANTITY" }
+    },
+    {
+      "name": "수량이 음수",
+      "input": {
+        "items": [{ "productId": "A", "name": "상품A", "price": 10000, "quantity": -1 }]
+      },
+      "expected": { "ok": false, "error": "INVALID_QUANTITY" }
+    }
+  ],
+  "applyDiscount": [
+    {
+      "name": "20% 할인",
+      "input": { "totalAmount": 10000, "discount": 20 },
+      "expected": { "ok": true, "discount": 20, "finalAmount": 8000 }
+    },
+    {
+      "name": "나누어 떨어지지 않으면 내림",
+      "input": { "totalAmount": 1001, "discount": 33 },
+      "expected": { "ok": true, "discount": 33, "finalAmount": 670 }
+    },
+    {
+      "name": "큰 금액의 소수점 내림",
+      "input": { "totalAmount": 33333, "discount": 10 },
+      "expected": { "ok": true, "discount": 10, "finalAmount": 29999 }
+    },
+    {
+      "name": "0% 할인",
+      "input": { "totalAmount": 10000, "discount": 0 },
+      "expected": { "ok": true, "discount": 0, "finalAmount": 10000 }
+    },
+    {
+      "name": "100% 할인",
+      "input": { "totalAmount": 10000, "discount": 100 },
+      "expected": { "ok": true, "discount": 100, "finalAmount": 0 }
+    },
+    {
+      "name": "1% 할인 — 최소 할인",
+      "input": { "totalAmount": 100, "discount": 1 },
+      "expected": { "ok": true, "discount": 1, "finalAmount": 99 }
+    },
+    {
+      "name": "99% 할인",
+      "input": { "totalAmount": 10000, "discount": 99 },
+      "expected": { "ok": true, "discount": 99, "finalAmount": 100 }
+    },
+    {
+      "name": "음수 할인율",
+      "input": { "totalAmount": 10000, "discount": -1 },
+      "expected": { "ok": false, "error": "INVALID_DISCOUNT" }
+    },
+    {
+      "name": "100 초과 할인율",
+      "input": { "totalAmount": 10000, "discount": 101 },
+      "expected": { "ok": false, "error": "INVALID_DISCOUNT" }
+    }
+  ],
+  "cancel": [
+    {
+      "name": "주문을 취소",
+      "input": { "alreadyCancelled": false },
+      "expected": { "ok": true, "status": "CANCELLED" }
+    },
+    {
+      "name": "이미 취소된 주문을 다시 취소",
+      "input": { "alreadyCancelled": true },
+      "expected": { "ok": true, "status": "CANCELLED" }
+    }
+  ]
+}

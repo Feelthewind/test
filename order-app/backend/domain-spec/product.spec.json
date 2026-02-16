@@ -1,0 +1,39 @@
+{
+  "decreaseStock": [
+    {
+      "name": "재고보다 적은 수량을 차감",
+      "input": { "stock": 10, "amount": 5 },
+      "expected": { "ok": true, "stock": 5 }
+    },
+    {
+      "name": "재고와 동일한 수량을 차감",
+      "input": { "stock": 10, "amount": 10 },
+      "expected": { "ok": true, "stock": 0 }
+    },
+    {
+      "name": "재고 1에서 1을 차감",
+      "input": { "stock": 1, "amount": 1 },
+      "expected": { "ok": true, "stock": 0 }
+    },
+    {
+      "name": "차감 수량 0",
+      "input": { "stock": 10, "amount": 0 },
+      "expected": { "ok": true, "stock": 10 }
+    },
+    {
+      "name": "재고보다 많은 수량을 차감",
+      "input": { "stock": 10, "amount": 11 },
+      "expected": { "ok": false, "error": "OUT_OF_STOCK" }
+    },
+    {
+      "name": "재고 0에서 1을 차감",
+      "input": { "stock": 0, "amount": 1 },
+      "expected": { "ok": false, "error": "OUT_OF_STOCK" }
+    },
+    {
+      "name": "음수 수량을 차감",
+      "input": { "stock": 10, "amount": -1 },
+      "expected": { "ok": false, "error": "INVALID_AMOUNT" }
+    }
+  ]
+}

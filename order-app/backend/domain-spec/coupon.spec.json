@@ -1,0 +1,36 @@
+{
+  "validate": [
+    {
+      "name": "유효한 쿠폰",
+      "input": { "expiresAt": "2099-01-01T00:00:00.000Z", "used": false, "now": "2024-01-15T12:00:00.000Z" },
+      "expected": { "ok": true }
+    },
+    {
+      "name": "만료된 쿠폰",
+      "input": { "expiresAt": "2024-01-14T00:00:00.000Z", "used": false, "now": "2024-01-15T12:00:00.000Z" },
+      "expected": { "ok": false, "error": "COUPON_EXPIRED" }
+    },
+    {
+      "name": "이미 사용된 쿠폰",
+      "input": { "expiresAt": "2099-01-01T00:00:00.000Z", "used": true, "now": "2024-01-15T12:00:00.000Z" },
+      "expected": { "ok": false, "error": "COUPON_USED" }
+    },
+    {
+      "name": "만료 시각이 현재 시각과 동일 — 유효",
+      "input": { "expiresAt": "2024-01-15T12:00:00.000Z", "used": false, "now": "2024-01-15T12:00:00.000Z" },
+      "expected": { "ok": true }
+    },
+    {
+      "name": "만료되고 사용된 쿠폰 — 만료 에러 우선",
+      "input": { "expiresAt": "2024-01-14T00:00:00.000Z", "used": true, "now": "2024-01-15T12:00:00.000Z" },
+      "expected": { "ok": false, "error": "COUPON_EXPIRED" }
+    }
+  ],
+  "use": [
+    {
+      "name": "미사용 쿠폰을 사용하면 used가 true",
+      "input": { "expiresAt": "2099-01-01T00:00:00.000Z", "used": false },
+      "expected": { "ok": true, "used": true }
+    }
+  ]
+}

@@ -1,120 +1,61 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect } from "vitest";
 import { Order, OrderItem } from "./order.js";
+import { loadSpec } from "../test/load-spec.js";
+
+const spec = loadSpec("order.spec.json");
 
 describe("Order.create", () => {
-  it("총액을 올바르게 계산한다", () => {
-    const items: OrderItem[] = [
-      { productId: "A", name: "상품A", price: 10000, quantity: 2 },
-      { productId: "B", name: "상품B", price: 5000, quantity: 1 },
-    ];
-
-    const order = Order.create("order-1", "user-123", items);
-
-    expect(order.totalAmount).toBe(25000);
-    expect(order.finalAmount).toBe(25000);
-    expect(order.discount).toBe(0);
-    expect(order.status).toBe("PENDING");
-  });
-
-  it("빈 아이템이면 EMPTY_ORDER 에러를 던진다", () => {
-    expect(() => Order.create("order-1", "user-123", [])).toThrow(
-      expect.objectContaining({ code: "EMPTY_ORDER" })
-    );
-  });
-
-  it("수량이 0이면 INVALID_QUANTITY 에러를 던진다", () => {
-    const items: OrderItem[] = [
-      { productId: "A", name: "상품A", price: 10000, quantity: 0 },
-    ];
-
-    expect(() => Order.create("order-1", "user-123", items)).toThrow(
-      expect.objectContaining({ code: "INVALID_QUANTITY" })
-    );
-  });
-
-  it("수량이 음수면 INVALID_QUANTITY 에러를 던진다", () => {
-    const items: OrderItem[] = [
-      { productId: "A", name: "상품A", price: 10000, quantity: -1 },
-    ];
-
-    expect(() => Order.create("order-1", "user-123", items)).toThrow(
-      expect.objectContaining({ code: "INVALID_QUANTITY" })
-    );
-  });
+  for (const tc of spec.create) {
+    it(tc.name, () => {
+      if (tc.expected.ok) {
+        const order = Order.create("order-1", "user-1", tc.input.items);
+        expect(order.totalAmount).toBe(tc.expected.totalAmount);
+        expect(order.finalAmount).toBe(tc.expected.finalAmount);
+        expect(order.discount).toBe(tc.expected.discount);
+        expect(order.status).toBe(tc.expected.status);
+      } else {
+        expect(() => Order.create("order-1", "user-1", tc.input.items)).toThrow(
+          expect.objectContaining({ code: tc.expected.error })
+        );
+      }
+    });
+  }
 });
 
 describe("applyDiscount", () => {
-  let order: Order;
+  for (const tc of spec.applyDiscount) {
+    it(tc.name, () => {
+      const order = Order.create("order-1", "user-1", [
+        { productId: "A", name: "상품", price: tc.input.totalAmount, quantity: 1 },
+      ]);
 
-  beforeEach(() => {
-    order = Order.create("order-1", "user-123", [
-      { productId: "A", name: "상품A", price: 10000, quantity: 1 },
-    ]);
-  });
-
-  it("할인율만큼 finalAmount가 줄어든다", () => {
-    order.applyDiscount(20);
-
-    expect(order.discount).toBe(20);
-    expect(order.finalAmount).toBe(8000);
-    expect(order.totalAmount).toBe(10000);
-  });
-
-  it("나누어 떨어지지 않으면 내림한다", () => {
-    // 1001 * 0.67 = 670.67 → floor: 670, round: 671
-    const odd = Order.create("order-1", "user-123", [
-      { productId: "A", name: "상품A", price: 1001, quantity: 1 },
-    ]);
-
-    odd.applyDiscount(33);
-
-    expect(odd.finalAmount).toBe(670);
-  });
-
-  it("0% 할인이면 finalAmount는 totalAmount와 같다", () => {
-    order.applyDiscount(0);
-
-    expect(order.finalAmount).toBe(order.totalAmount);
-  });
-
-  it("100% 할인이면 finalAmount는 0이다", () => {
-    order.applyDiscount(100);
-
-    expect(order.finalAmount).toBe(0);
-  });
-
-  it("할인율이 음수면 INVALID_DISCOUNT 에러를 던진다", () => {
-    expect(() => order.applyDiscount(-1)).toThrow(
-      expect.objectContaining({ code: "INVALID_DISCOUNT" })
-    );
-  });
-
-  it("할인율이 100을 초과하면 INVALID_DISCOUNT 에러를 던진다", () => {
-    expect(() => order.applyDiscount(101)).toThrow(
-      expect.objectContaining({ code: "INVALID_DISCOUNT" })
-    );
-  });
+      if (tc.expected.ok) {
+        order.applyDiscount(tc.input.discount);
+        expect(order.discount).toBe(tc.expected.discount);
+        expect(order.finalAmount).toBe(tc.expected.finalAmount);
+      } else {
+        expect(() => order.applyDiscount(tc.input.discount)).toThrow(
+          expect.objectContaining({ code: tc.expected.error })
+        );
+      }
+    });
+  }
 });
 
 describe("cancel", () => {
-  let order: Order;
+  for (const tc of spec.cancel) {
+    it(tc.name, () => {
+      const order = Order.create("order-1", "user-1", [
+        { productId: "A", name: "상품", price: 10000, quantity: 1 },
+      ]);
 
-  beforeEach(() => {
-    order = Order.create("order-1", "user-123", [
-      { productId: "A", name: "상품A", price: 10000, quantity: 1 },
-    ]);
-  });
+      if (tc.input.alreadyCancelled) {
+        order.cancel();
+      }
 
-  it("주문을 취소한다", () => {
-    order.cancel();
+      order.cancel();
 
-    expect(order.status).toBe("CANCELLED");
-  });
-
-  it("이미 취소된 주문을 다시 취소해도 상태가 유지된다", () => {
-    order.cancel();
-    order.cancel();
-
-    expect(order.status).toBe("CANCELLED");
-  });
+      expect(order.status).toBe(tc.expected.status);
+    });
+  }
 });
