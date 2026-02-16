@@ -24,64 +24,56 @@ export interface OrderItem {
   readonly quantity: number;
 }
 
-export interface Order {
-  readonly id: string;
-  readonly userId: string;
-  readonly items: readonly OrderItem[];
-  readonly totalAmount: number;
-  readonly discount: number;
-  readonly finalAmount: number;
-  readonly status: OrderStatus;
-  readonly createdAt: Date;
-}
+export class Order {
+  constructor(
+    public id: string,
+    public userId: string,
+    public items: OrderItem[],
+    public totalAmount: number,
+    public discount: number,
+    public finalAmount: number,
+    public status: OrderStatus,
+    public createdAt: Date,
+  ) {}
 
-export function createOrder(userId: string, items: OrderItem[]): Order {
-  if (items.length === 0) {
-    throw ErrEmptyOrder();
-  }
-
-  for (const item of items) {
-    if (item.quantity <= 0) {
-      throw ErrInvalidQuantity();
+  static create(userId: string, items: OrderItem[]): Order {
+    if (items.length === 0) {
+      throw ErrEmptyOrder();
     }
+
+    for (const item of items) {
+      if (item.quantity <= 0) {
+        throw ErrInvalidQuantity();
+      }
+    }
+
+    const totalAmount = items.reduce(
+      (sum, item) => sum + item.price * item.quantity,
+      0
+    );
+
+    return new Order(
+      uuid(),
+      userId,
+      items.map((item) => ({ ...item })),
+      totalAmount,
+      0,
+      totalAmount,
+      "PENDING",
+      new Date(),
+    );
   }
 
-  const totalAmount = items.reduce(
-    (sum, item) => sum + item.price * item.quantity,
-    0
-  );
+  applyDiscount(discount: number): void {
+    if (discount < 0 || discount > 100) {
+      throw ErrInvalidDiscount();
+    }
 
-  return {
-    id: uuid(),
-    userId,
-    items: items.map((item) => ({ ...item })),
-    totalAmount,
-    discount: 0,
-    finalAmount: totalAmount,
-    status: "PENDING",
-    createdAt: new Date(),
-  };
-}
-
-export function applyDiscount(order: Order, discount: number): Order {
-  if (discount < 0 || discount > 100) {
-    throw ErrInvalidDiscount();
+    this.discount = discount;
+    this.finalAmount = Math.floor(this.totalAmount * (1 - discount / 100));
   }
 
-  return {
-    ...order,
-    discount,
-    finalAmount: Math.floor(order.totalAmount * (1 - discount / 100)),
-  };
-}
-
-export function cancelOrder(order: Order): Order {
-  if (order.status === "CANCELLED") {
-    return order;
+  cancel(): void {
+    this.status = "CANCELLED";
   }
-
-  return {
-    ...order,
-    status: "CANCELLED",
-  };
 }
