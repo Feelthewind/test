@@ -11,12 +11,7 @@ const orderItemSchema = z.object({
 const placeOrderSchema = z.object({
   userId: z.string(),
   items: z.array(orderItemSchema).min(1),
-});
-
-const placeOrderWithCouponSchema = z.object({
-  userId: z.string(),
-  items: z.array(orderItemSchema).min(1),
-  couponCode: z.string(),
+  couponCode: z.string().optional(),
 });
 
 export function createOrderController(service: OrderService) {
@@ -24,13 +19,7 @@ export function createOrderController(service: OrderService) {
 
   router.post("/orders", wrap(async (req, res) => {
     const body = placeOrderSchema.parse(req.body);
-    const order = await service.placeOrder(body.userId, body.items);
-    res.status(201).json(order);
-  }));
-
-  router.post("/orders/coupon", wrap(async (req, res) => {
-    const body = placeOrderWithCouponSchema.parse(req.body);
-    const order = await service.placeOrderWithCoupon(body.userId, body.items, body.couponCode);
+    const order = await service.placeOrder(body.userId, body.items, body.couponCode);
     res.status(201).json(order);
   }));
 

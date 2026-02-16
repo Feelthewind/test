@@ -19,26 +19,19 @@ export class OrderService {
     private txManager: TransactionManager,
   ) {}
 
-  async placeOrder(userId: string, items: OrderItemInput[]): Promise<Order> {
+  async placeOrder(userId: string, items: OrderItemInput[], couponCode?: string): Promise<Order> {
     return this.txManager.transactional(async () => {
       const orderItems = await this.resolveItems(items);
       const order = Order.create(uuid(), userId, orderItems);
-      await this.repo.create(order);
-      return order;
-    });
-  }
 
-  async placeOrderWithCoupon(userId: string, items: OrderItemInput[], couponCode: string): Promise<Order> {
-    return this.txManager.transactional(async () => {
-      const coupon = await this.couponRepo.findByCodeAndUserId(couponCode, userId);
-      if (!coupon) {
-        throw ErrCouponNotFound();
+      if (couponCode) {
+        const coupon = await this.couponRepo.findByCodeAndUserId(couponCode, userId);
+        if (!coupon) {
+          throw ErrCouponNotFound();
+        }
+        coupon.use();
+        order.applyDiscount(coupon.percent);
       }
-
-      const orderItems = await this.resolveItems(items);
-      const order = Order.create(uuid(), userId, orderItems);
-      coupon.use();
-      order.applyDiscount(coupon.percent);
 
       await this.repo.create(order);
       return order;

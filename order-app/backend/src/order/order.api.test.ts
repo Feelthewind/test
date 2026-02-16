@@ -128,13 +128,13 @@ describe("Order API", () => {
     });
   });
 
-  describe("POST /orders/coupon", () => {
-    it("201: 쿠폰을 적용하여 주문을 생성한다", async () => {
+  describe("POST /orders (쿠폰 적용)", () => {
+    it("201: 쿠폰을 적용하여 할인된 가격으로 주문을 생성한다", async () => {
       await seedProduct("p-1", "상품A", 10000, 10);
       await seedCoupon("c-1", "SAVE20", "user-1", 20, new Date("2099-01-01"));
 
       const res = await request(app)
-        .post("/orders/coupon")
+        .post("/orders")
         .send({
           userId: "user-1",
           items: [{ productId: "p-1", quantity: 2 }],
@@ -153,7 +153,7 @@ describe("Order API", () => {
       await seedProduct("p-1", "상품A", 10000, 10);
 
       const res = await request(app)
-        .post("/orders/coupon")
+        .post("/orders")
         .send({
           userId: "user-1",
           items: [{ productId: "p-1", quantity: 1 }],
@@ -169,7 +169,7 @@ describe("Order API", () => {
       await seedCoupon("c-1", "ONCE", "user-1", 10, new Date("2099-01-01"));
 
       await request(app)
-        .post("/orders/coupon")
+        .post("/orders")
         .send({
           userId: "user-1",
           items: [{ productId: "p-1", quantity: 1 }],
@@ -177,7 +177,7 @@ describe("Order API", () => {
         });
 
       const res = await request(app)
-        .post("/orders/coupon")
+        .post("/orders")
         .send({
           userId: "user-1",
           items: [{ productId: "p-1", quantity: 1 }],
@@ -193,7 +193,7 @@ describe("Order API", () => {
       await seedCoupon("c-1", "EXPIRED", "user-1", 10, new Date("2000-01-01"));
 
       const res = await request(app)
-        .post("/orders/coupon")
+        .post("/orders")
         .send({
           userId: "user-1",
           items: [{ productId: "p-1", quantity: 1 }],

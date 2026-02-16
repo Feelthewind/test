@@ -86,7 +86,7 @@ describe("E2E", () => {
 
     // 사용자: 쿠폰 적용하여 주문
     const order = await request(app)
-      .post("/orders/coupon")
+      .post("/orders")
       .send({
         userId: "user-1",
         items: [{ productId: product.body.id, quantity: 2 }],
