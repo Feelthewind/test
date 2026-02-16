@@ -1,0 +1,24 @@
+import { defineConfig } from "orval";
+
+export default defineConfig({
+  orderApi: {
+    input: {
+      target: "../backend/openapi.json",
+    },
+    output: {
+      mode: "tags-split",
+      target: "src/api/generated",
+      schemas: "src/api/generated/model",
+      client: "react-query",
+      override: {
+        mutator: {
+          path: "./src/api/client.ts",
+          name: "customFetch",
+        },
+        query: {
+          useQuery: true,
+        },
+      },
+    },
+  },
+});

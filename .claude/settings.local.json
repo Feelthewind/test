@@ -1,0 +1,12 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm install:*)",
+      "Bash(npm view:*)",
+      "Bash(npm run generate:spec:*)",
+      "Bash(npm run test:run:*)",
+      "Bash(npm run generate:api:*)",
+      "Bash(npx tsc:*)"
+    ]
+  }
+}

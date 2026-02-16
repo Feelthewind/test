@@ -8,15 +8,18 @@
     "test": "vitest",
     "test:run": "vitest run",
     "test:ui": "vitest --ui",
+    "generate:spec": "tsx src/scripts/generate-spec.ts",
     "db:up": "docker-compose up -d db",
     "db:test:up": "docker-compose up -d test-db",
     "db:down": "docker-compose down"
   },
   "dependencies": {
+    "@asteasolutions/zod-to-openapi": "^7.3.4",
     "@mikro-orm/core": "^6.6.6",
     "@mikro-orm/postgresql": "^6.6.6",
     "express": "^4.18.2",
     "pg": "^8.11.3",
+    "swagger-ui-express": "^5.0.1",
     "uuid": "^9.0.0",
     "zod": "^3.22.4"
   },
@@ -24,6 +27,7 @@
     "@types/express": "^4.17.21",
     "@types/node": "^20.10.0",
     "@types/supertest": "^2.0.16",
+    "@types/swagger-ui-express": "^4.1.8",
     "@types/uuid": "^9.0.7",
     "fast-check": "^4.5.3",
     "supertest": "^6.3.3",

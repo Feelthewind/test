@@ -1,7 +1,7 @@
 import express, { Request, Response, NextFunction, ErrorRequestHandler } from "express";
 import { EntityManager } from "@mikro-orm/postgresql";
 import { ZodError } from "zod";
-import { AppError } from "./error.js";
+import { AppError, ERROR_CODES, type ErrorCode } from "./error.js";
 import { ProductService } from "./product/product.service.js";
 import { MikroProductRepository } from "./product/product.repo.mikro.js";
 import { createProductController } from "./product/product.controller.js";
@@ -12,19 +12,7 @@ import { OrderService } from "./order/order.service.js";
 import { MikroOrderRepository } from "./order/order.repo.mikro.js";
 import { createOrderController } from "./order/order.controller.js";
 import { MikroTransactionManager } from "./transaction.mikro.js";
-
-const HTTP_STATUS: Record<string, number> = {
-  PRODUCT_NOT_FOUND: 404,
-  ORDER_NOT_FOUND: 404,
-  COUPON_NOT_FOUND: 404,
-  OUT_OF_STOCK: 409,
-  COUPON_EXPIRED: 409,
-  COUPON_USED: 409,
-  EMPTY_ORDER: 400,
-  INVALID_QUANTITY: 400,
-  INVALID_AMOUNT: 400,
-  INVALID_DISCOUNT: 400,
-};
+import { serveDocs } from "./openapi/serve-docs.js";
 
 export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof ZodError) {
@@ -33,7 +21,7 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   }
 
   if (err instanceof AppError) {
-    const status = HTTP_STATUS[err.code] ?? 400;
+    const status = ERROR_CODES[err.code];
     res.status(status).json({ code: err.code, message: err.message });
     return;
   }
@@ -51,6 +39,8 @@ export function wrap(fn: (req: Request, res: Response) => Promise<void>) {
 export function createApp(em: EntityManager) {
   const app = express();
   app.use(express.json());
+
+  serveDocs(app);
 
   const productRepo = new MikroProductRepository(em);
   const couponRepo = new MikroCouponRepository(em);

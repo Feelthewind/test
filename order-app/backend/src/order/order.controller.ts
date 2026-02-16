@@ -2,36 +2,26 @@ import { Router } from "express";
 import { z } from "zod";
 import { OrderService } from "./order.service.js";
 import { wrap } from "../app.js";
-
-const orderItemSchema = z.object({
-  productId: z.string(),
-  quantity: z.number().int().positive(),
-});
-
-const placeOrderSchema = z.object({
-  userId: z.string(),
-  items: z.array(orderItemSchema).min(1),
-  couponCode: z.string().optional(),
-});
+import { PlaceOrderSchema, toOrderResponse } from "./order.dto.js";
 
 export function createOrderController(service: OrderService) {
   const router = Router();
 
   router.post("/orders", wrap(async (req, res) => {
-    const body = placeOrderSchema.parse(req.body);
+    const body = PlaceOrderSchema.parse(req.body);
     const order = await service.placeOrder(body.userId, body.items, body.couponCode);
-    res.status(201).json(order);
+    res.status(201).json(toOrderResponse(order));
   }));
 
   router.get("/orders/:id", wrap(async (req, res) => {
     const order = await service.getOrder(req.params.id);
-    res.json(order);
+    res.json(toOrderResponse(order));
   }));
 
   router.get("/orders", wrap(async (req, res) => {
     const userId = z.string().parse(req.query.userId);
     const orders = await service.getOrdersByUser(userId);
-    res.json(orders);
+    res.json(orders.map(toOrderResponse));
   }));
 
   router.post("/orders/:id/cancel", wrap(async (req, res) => {
