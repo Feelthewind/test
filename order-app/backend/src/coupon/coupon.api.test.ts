@@ -1,19 +1,24 @@
 import { describe, it, expect, beforeAll, beforeEach, afterAll } from "vitest";
 import request from "supertest";
+import express from "express";
 import { MikroORM } from "@mikro-orm/postgresql";
-import { ProductSchema } from "../product/product.entity.js";
 import { CouponSchema } from "./coupon.entity.js";
-import { OrderSchema } from "../order/order.entity.js";
+import { CouponService } from "./coupon.service.js";
+import { MikroCouponRepository } from "./coupon.repo.mikro.js";
+import { createCouponController } from "./coupon.controller.js";
 import { createTestORM } from "../test/create-test-orm.js";
-import { createApp } from "../app.js";
+import { errorHandler } from "../app.js";
 
 describe("Coupon API", () => {
   let orm: MikroORM;
-  let app: ReturnType<typeof createApp>;
+  let app: express.Express;
 
   beforeAll(async () => {
-    orm = await createTestORM([ProductSchema, CouponSchema, OrderSchema]);
-    app = createApp(orm.em);
+    orm = await createTestORM([CouponSchema]);
+    app = express();
+    app.use(express.json());
+    app.use(createCouponController(new CouponService(new MikroCouponRepository(orm.em))));
+    app.use(errorHandler);
   });
 
   beforeEach(async () => {

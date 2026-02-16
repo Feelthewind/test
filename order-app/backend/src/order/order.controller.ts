@@ -5,8 +5,6 @@ import { wrap } from "../app.js";
 
 const orderItemSchema = z.object({
   productId: z.string(),
-  name: z.string(),
-  price: z.number().int().nonnegative(),
   quantity: z.number().int().positive(),
 });
 

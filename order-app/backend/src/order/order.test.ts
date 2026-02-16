@@ -8,7 +8,7 @@ describe("Order.create", () => {
       { productId: "B", name: "상품B", price: 5000, quantity: 1 },
     ];
 
-    const order = Order.create("user-123", items);
+    const order = Order.create("order-1", "user-123", items);
 
     expect(order.totalAmount).toBe(25000);
     expect(order.finalAmount).toBe(25000);
@@ -17,7 +17,7 @@ describe("Order.create", () => {
   });
 
   it("빈 아이템이면 EMPTY_ORDER 에러를 던진다", () => {
-    expect(() => Order.create("user-123", [])).toThrow(
+    expect(() => Order.create("order-1", "user-123", [])).toThrow(
       expect.objectContaining({ code: "EMPTY_ORDER" })
     );
   });
@@ -27,7 +27,7 @@ describe("Order.create", () => {
       { productId: "A", name: "상품A", price: 10000, quantity: 0 },
     ];
 
-    expect(() => Order.create("user-123", items)).toThrow(
+    expect(() => Order.create("order-1", "user-123", items)).toThrow(
       expect.objectContaining({ code: "INVALID_QUANTITY" })
     );
   });
@@ -37,7 +37,7 @@ describe("Order.create", () => {
       { productId: "A", name: "상품A", price: 10000, quantity: -1 },
     ];
 
-    expect(() => Order.create("user-123", items)).toThrow(
+    expect(() => Order.create("order-1", "user-123", items)).toThrow(
       expect.objectContaining({ code: "INVALID_QUANTITY" })
     );
   });
@@ -47,7 +47,7 @@ describe("applyDiscount", () => {
   let order: Order;
 
   beforeEach(() => {
-    order = Order.create("user-123", [
+    order = Order.create("order-1", "user-123", [
       { productId: "A", name: "상품A", price: 10000, quantity: 1 },
     ]);
   });
@@ -62,7 +62,7 @@ describe("applyDiscount", () => {
 
   it("나누어 떨어지지 않으면 내림한다", () => {
     // 1001 * 0.67 = 670.67 → floor: 670, round: 671
-    const odd = Order.create("user-123", [
+    const odd = Order.create("order-1", "user-123", [
       { productId: "A", name: "상품A", price: 1001, quantity: 1 },
     ]);
 
@@ -100,7 +100,7 @@ describe("cancel", () => {
   let order: Order;
 
   beforeEach(() => {
-    order = Order.create("user-123", [
+    order = Order.create("order-1", "user-123", [
       { productId: "A", name: "상품A", price: 10000, quantity: 1 },
     ]);
   });

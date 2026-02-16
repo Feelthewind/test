@@ -15,9 +15,7 @@ export class MikroCouponRepository implements CouponRepository {
     return this.em.findOne(CouponSchema, { code, userId });
   }
 
-  async update(coupon: Coupon): Promise<void> {
-    const entity = await this.em.findOneOrFail(CouponSchema, { id: coupon.id });
-    this.em.assign(entity, coupon);
+  async update(): Promise<void> {
     await this.em.flush();
   }
 }

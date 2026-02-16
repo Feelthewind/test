@@ -1,16 +1,15 @@
-import { v4 as uuid } from "uuid";
 import { AppError } from "../error.js";
 
-export class DomainError extends AppError {}
+export class OrderError extends AppError {}
 
 export const ErrEmptyOrder = () =>
-  new DomainError("Order must have at least one item", "EMPTY_ORDER");
+  new OrderError("Order must have at least one item", "EMPTY_ORDER");
 export const ErrInvalidQuantity = () =>
-  new DomainError("Quantity must be greater than 0", "INVALID_QUANTITY");
+  new OrderError("Quantity must be greater than 0", "INVALID_QUANTITY");
 export const ErrInvalidDiscount = () =>
-  new DomainError("Discount must be between 0 and 100", "INVALID_DISCOUNT");
+  new OrderError("Discount must be between 0 and 100", "INVALID_DISCOUNT");
 export const ErrOrderNotFound = () =>
-  new DomainError("Order not found", "ORDER_NOT_FOUND");
+  new OrderError("Order not found", "ORDER_NOT_FOUND");
 
 export type OrderStatus = "PENDING" | "CONFIRMED" | "CANCELLED";
 
@@ -33,7 +32,7 @@ export class Order {
     public createdAt: Date,
   ) {}
 
-  static create(userId: string, items: OrderItem[]): Order {
+  static create(id: string, userId: string, items: OrderItem[]): Order {
     if (items.length === 0) {
       throw ErrEmptyOrder();
     }
@@ -50,7 +49,7 @@ export class Order {
     );
 
     return new Order(
-      uuid(),
+      id,
       userId,
       items.map((item) => ({ ...item })),
       totalAmount,

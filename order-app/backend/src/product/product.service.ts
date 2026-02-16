@@ -25,7 +25,7 @@ export class ProductService {
       throw ErrProductNotFound();
     }
     product.decreaseStock(amount);
-    await this.repo.update(product);
+    await this.repo.update();
     return product;
   }
 }

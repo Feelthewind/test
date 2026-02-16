@@ -6,7 +6,7 @@ import { OrderSchema } from "./order.entity.js";
 export class MikroOrderRepository implements OrderRepository {
   constructor(private em: EntityManager) {}
 
-  async save(order: Order): Promise<void> {
+  async create(order: Order): Promise<void> {
     const entity = this.em.create(OrderSchema, order);
     await this.em.persistAndFlush(entity);
   }
@@ -19,9 +19,7 @@ export class MikroOrderRepository implements OrderRepository {
     return this.em.find(OrderSchema, { userId });
   }
 
-  async update(order: Order): Promise<void> {
-    const entity = await this.em.findOneOrFail(OrderSchema, { id: order.id });
-    this.em.assign(entity, order);
+  async update(): Promise<void> {
     await this.em.flush();
   }
 }

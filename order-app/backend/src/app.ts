@@ -21,7 +21,7 @@ const HTTP_STATUS: Record<string, number> = {
   COUPON_USED: 409,
 };
 
-const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
+export const errorHandler: ErrorRequestHandler = (err, _req, res, _next) => {
   if (err instanceof ZodError) {
     res.status(400).json({ code: "VALIDATION_ERROR", message: err.errors[0].message });
     return;
@@ -53,7 +53,7 @@ export function createApp(em: EntityManager) {
 
   app.use(createProductController(new ProductService(productRepo)));
   app.use(createCouponController(new CouponService(couponRepo)));
-  app.use(createOrderController(new OrderService(orderRepo, couponRepo, em)));
+  app.use(createOrderController(new OrderService(orderRepo, productRepo, couponRepo, em)));
 
   app.use(errorHandler);
 

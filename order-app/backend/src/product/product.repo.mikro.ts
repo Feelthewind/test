@@ -15,9 +15,7 @@ export class MikroProductRepository implements ProductRepository {
     return this.em.findOne(ProductSchema, { id });
   }
 
-  async update(product: Product): Promise<void> {
-    const entity = await this.em.findOneOrFail(ProductSchema, { id: product.id });
-    this.em.assign(entity, product);
+  async update(): Promise<void> {
     await this.em.flush();
   }
 }

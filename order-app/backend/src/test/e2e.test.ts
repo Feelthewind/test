@@ -38,7 +38,7 @@ describe("E2E", () => {
       .post("/orders")
       .send({
         userId: "user-1",
-        items: [{ productId: product.body.id, name: "맥북 프로", price: 2000000, quantity: 1 }],
+        items: [{ productId: product.body.id, quantity: 1 }],
       });
 
     expect(order.status).toBe(201);
@@ -89,7 +89,7 @@ describe("E2E", () => {
       .post("/orders/coupon")
       .send({
         userId: "user-1",
-        items: [{ productId: product.body.id, name: "에어팟 프로", price: 300000, quantity: 2 }],
+        items: [{ productId: product.body.id, quantity: 2 }],
         couponCode: "WELCOME20",
       });
 
@@ -112,7 +112,7 @@ describe("E2E", () => {
       .post("/orders")
       .send({
         userId: "user-1",
-        items: [{ productId: product.body.id, name: "키보드", price: 150000, quantity: 1 }],
+        items: [{ productId: product.body.id, quantity: 1 }],
       });
 
     // 사용자: 주문 취소
