@@ -10,3 +10,5 @@ export const ErrInvalidDiscount = () =>
   new OrderError("Discount must be between 0 and 100", "INVALID_DISCOUNT");
 export const ErrOrderNotFound = () =>
   new OrderError("Order not found", "ORDER_NOT_FOUND");
+export const ErrInvalidOrderStatus = (current: string, target: string) =>
+  new OrderError(`Cannot transition from ${current} to ${target}`, "INVALID_ORDER_STATUS");

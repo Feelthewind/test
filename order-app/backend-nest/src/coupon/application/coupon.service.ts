@@ -1,4 +1,4 @@
-import { Injectable, Inject } from "@nestjs/common";
+import { Injectable, Inject, Logger } from "@nestjs/common";
 import { EntityManager } from "@mikro-orm/postgresql";
 import { v4 as uuid } from "uuid";
 import { Coupon } from "../domain/coupon.js";
@@ -9,9 +9,11 @@ import { CouponUser } from "../../shared/port/coupon-user.port.js";
 
 @Injectable()
 export class CouponService implements CouponUser {
+  private readonly logger = new Logger(CouponService.name);
+
   constructor(
-    @Inject(COUPON_REPOSITORY) private repo: CouponRepository,
-    private em: EntityManager,
+    @Inject(COUPON_REPOSITORY) private readonly repo: CouponRepository,
+    private readonly em: EntityManager,
   ) {}
 
   async createCoupon(code: string, userId: string, percent: number, expiresAt: Date): Promise<Coupon> {
@@ -36,6 +38,7 @@ export class CouponService implements CouponUser {
       }
       coupon.use();
       await txEm.flush();
+      this.logger.log(`Used coupon ${code} for user ${userId}`);
       return coupon.percent;
     });
   }

@@ -1,6 +1,8 @@
 import { AggregateRoot } from "../../shared/domain/aggregate-root.js";
 import { ErrInvalidAmount, ErrOutOfStock } from "./product.errors.js";
 
+const MAX_STOCK = 1_000_000;
+
 export class Product extends AggregateRoot {
   constructor(
     public id: string,
@@ -23,6 +25,9 @@ export class Product extends AggregateRoot {
 
   restoreStock(amount: number): void {
     if (amount < 0) {
+      throw ErrInvalidAmount();
+    }
+    if (this.stock + amount > MAX_STOCK) {
       throw ErrInvalidAmount();
     }
     this.stock += amount;

@@ -6,7 +6,7 @@ import { CouponSchema } from "./coupon.entity.js";
 
 @Injectable()
 export class MikroCouponRepository implements CouponRepository {
-  constructor(private em: EntityManager) {}
+  constructor(private readonly em: EntityManager) {}
 
   async create(coupon: Coupon): Promise<void> {
     const entity = this.em.create(CouponSchema, coupon);
@@ -17,7 +17,7 @@ export class MikroCouponRepository implements CouponRepository {
     return this.em.findOne(CouponSchema, { code, userId });
   }
 
-  async update(): Promise<void> {
+  async update(_coupon: Coupon): Promise<void> {
     await this.em.flush();
   }
 }

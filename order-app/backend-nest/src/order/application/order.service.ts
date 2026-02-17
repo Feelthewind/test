@@ -1,12 +1,11 @@
-import { Injectable, Inject } from "@nestjs/common";
+import { Injectable, Inject, Logger } from "@nestjs/common";
 import { EntityManager } from "@mikro-orm/postgresql";
+import { EventEmitter2 } from "@nestjs/event-emitter";
 import { v4 as uuid } from "uuid";
 import { Order, OrderItem } from "../domain/order.js";
 import { ErrOrderNotFound } from "../domain/order.errors.js";
 import { ORDER_REPOSITORY, OrderRepository } from "../port/order.repo.interface.js";
 import { PRODUCT_INFO_READER, ProductInfoReader } from "../../shared/port/product-info-reader.port.js";
-import { OrderPlacedEvent } from "../domain/events/order-placed.event.js";
-import { OrderPlacementSaga } from "./saga/order-placement.saga.js";
 
 export interface OrderItemInput {
   productId: string;
@@ -15,11 +14,13 @@ export interface OrderItemInput {
 
 @Injectable()
 export class OrderService {
+  private readonly logger = new Logger(OrderService.name);
+
   constructor(
-    @Inject(ORDER_REPOSITORY) private repo: OrderRepository,
-    @Inject(PRODUCT_INFO_READER) private productInfoReader: ProductInfoReader,
-    private saga: OrderPlacementSaga,
-    private em: EntityManager,
+    @Inject(ORDER_REPOSITORY) private readonly repo: OrderRepository,
+    @Inject(PRODUCT_INFO_READER) private readonly productInfoReader: ProductInfoReader,
+    private readonly eventEmitter: EventEmitter2,
+    private readonly em: EntityManager,
   ) {}
 
   async placeOrder(userId: string, items: OrderItemInput[], couponCode?: string): Promise<Order> {
@@ -27,15 +28,14 @@ export class OrderService {
     const order = Order.create(uuid(), userId, orderItems, couponCode);
 
     await this.repo.create(order);
+    this.logger.log(`Order ${order.id} created (PENDING)`);
 
     const events = order.pullDomainEvents();
     for (const event of events) {
-      if (event instanceof OrderPlacedEvent) {
-        await this.saga.handle(event);
-      }
+      await this.eventEmitter.emitAsync(event.eventName, event);
     }
 
-    // Clear identity map cache and re-read to get the updated state
+    // Clear identity map to get fresh state after saga processing
     this.em.clear();
     const updated = await this.repo.findById(order.id);
     return updated!;
@@ -59,7 +59,8 @@ export class OrderService {
       throw ErrOrderNotFound();
     }
     order.cancel();
-    await this.repo.update();
+    await this.repo.update(order);
+    this.logger.log(`Order ${id} cancelled`);
   }
 
   private async resolveItems(items: OrderItemInput[]): Promise<OrderItem[]> {

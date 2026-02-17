@@ -6,7 +6,7 @@ import { ProductSchema } from "./product.entity.js";
 
 @Injectable()
 export class MikroProductRepository implements ProductRepository {
-  constructor(private em: EntityManager) {}
+  constructor(private readonly em: EntityManager) {}
 
   async create(product: Product): Promise<void> {
     const entity = this.em.create(ProductSchema, product);
@@ -17,7 +17,7 @@ export class MikroProductRepository implements ProductRepository {
     return this.em.findOne(ProductSchema, { id });
   }
 
-  async update(): Promise<void> {
+  async update(_product: Product): Promise<void> {
     await this.em.flush();
   }
 }

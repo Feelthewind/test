@@ -1,5 +1,5 @@
 import { AggregateRoot } from "../../shared/domain/aggregate-root.js";
-import { ErrEmptyOrder, ErrInvalidQuantity, ErrInvalidDiscount } from "./order.errors.js";
+import { ErrEmptyOrder, ErrInvalidQuantity, ErrInvalidDiscount, ErrInvalidOrderStatus } from "./order.errors.js";
 import { OrderPlacedEvent } from "./events/order-placed.event.js";
 
 export type OrderStatus = "PENDING" | "CONFIRMED" | "FAILED" | "CANCELLED";
@@ -69,14 +69,26 @@ export class Order extends AggregateRoot {
   }
 
   confirm(): void {
+    if (this.status !== "PENDING") {
+      throw ErrInvalidOrderStatus(this.status, "CONFIRMED");
+    }
     this.status = "CONFIRMED";
   }
 
   fail(): void {
+    if (this.status !== "PENDING") {
+      throw ErrInvalidOrderStatus(this.status, "FAILED");
+    }
     this.status = "FAILED";
   }
 
   cancel(): void {
+    if (this.status === "CANCELLED") {
+      return; // idempotent
+    }
+    if (this.status !== "CONFIRMED") {
+      throw ErrInvalidOrderStatus(this.status, "CANCELLED");
+    }
     this.status = "CANCELLED";
   }
 }

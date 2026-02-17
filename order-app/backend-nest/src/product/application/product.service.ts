@@ -1,4 +1,4 @@
-import { Injectable, Inject } from "@nestjs/common";
+import { Injectable, Inject, Logger } from "@nestjs/common";
 import { EntityManager } from "@mikro-orm/postgresql";
 import { v4 as uuid } from "uuid";
 import { Product } from "../domain/product.js";
@@ -11,9 +11,11 @@ import { ProductInfoReader, ProductInfo } from "../../shared/port/product-info-r
 
 @Injectable()
 export class ProductService implements StockDecreaser, StockRestorer, ProductInfoReader {
+  private readonly logger = new Logger(ProductService.name);
+
   constructor(
-    @Inject(PRODUCT_REPOSITORY) private repo: ProductRepository,
-    private em: EntityManager,
+    @Inject(PRODUCT_REPOSITORY) private readonly repo: ProductRepository,
+    private readonly em: EntityManager,
   ) {}
 
   async createProduct(name: string, price: number, stock: number): Promise<Product> {
@@ -44,6 +46,7 @@ export class ProductService implements StockDecreaser, StockRestorer, ProductInf
       product.decreaseStock(amount);
       await txEm.flush();
     });
+    this.logger.log(`Decreased stock for product ${productId} by ${amount}`);
   }
 
   async restoreStock(productId: string, amount: number): Promise<void> {
@@ -55,5 +58,6 @@ export class ProductService implements StockDecreaser, StockRestorer, ProductInf
       product.restoreStock(amount);
       await txEm.flush();
     });
+    this.logger.log(`Restored stock for product ${productId} by ${amount}`);
   }
 }

@@ -55,9 +55,12 @@ describe("Order.cancel", () => {
     it(c.name, () => {
       const items: OrderItem[] = [{ productId: "p1", name: "A", price: 100, quantity: 1 }];
       const order = Order.create("id", "user", items);
+      // Must confirm before cancelling (cancel requires CONFIRMED status)
+      order.confirm();
       if (c.input.alreadyCancelled) {
         order.cancel();
       }
+      // cancel is idempotent — calling again on a cancelled order is a no-op
       order.cancel();
       expect(order.status).toBe("CANCELLED");
     });
@@ -111,5 +114,38 @@ describe("Order.confirm / Order.fail", () => {
     ]);
     order.fail();
     expect(order.status).toBe("FAILED");
+  });
+
+  it("cannot confirm a non-PENDING order", () => {
+    const order = Order.create("id", "user", [
+      { productId: "p1", name: "A", price: 100, quantity: 1 },
+    ]);
+    order.confirm();
+    expect(() => order.confirm()).toThrow();
+  });
+
+  it("cannot fail a non-PENDING order", () => {
+    const order = Order.create("id", "user", [
+      { productId: "p1", name: "A", price: 100, quantity: 1 },
+    ]);
+    order.confirm();
+    expect(() => order.fail()).toThrow();
+  });
+
+  it("cannot cancel a PENDING order", () => {
+    const order = Order.create("id", "user", [
+      { productId: "p1", name: "A", price: 100, quantity: 1 },
+    ]);
+    expect(() => order.cancel()).toThrow();
+  });
+
+  it("cancel is idempotent for CANCELLED order", () => {
+    const order = Order.create("id", "user", [
+      { productId: "p1", name: "A", price: 100, quantity: 1 },
+    ]);
+    order.confirm();
+    order.cancel();
+    order.cancel(); // should not throw
+    expect(order.status).toBe("CANCELLED");
   });
 });

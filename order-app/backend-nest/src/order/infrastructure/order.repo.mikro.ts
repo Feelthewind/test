@@ -6,7 +6,7 @@ import { OrderSchema } from "./order.entity.js";
 
 @Injectable()
 export class MikroOrderRepository implements OrderRepository {
-  constructor(private em: EntityManager) {}
+  constructor(private readonly em: EntityManager) {}
 
   async create(order: Order): Promise<void> {
     const entity = this.em.create(OrderSchema, order);
@@ -21,7 +21,7 @@ export class MikroOrderRepository implements OrderRepository {
     return this.em.find(OrderSchema, { userId });
   }
 
-  async update(): Promise<void> {
+  async update(_order: Order): Promise<void> {
     await this.em.flush();
   }
 }

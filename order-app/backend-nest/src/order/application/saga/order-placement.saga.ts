@@ -1,19 +1,27 @@
-import { Injectable, Inject } from "@nestjs/common";
-import { EntityManager } from "@mikro-orm/postgresql";
+import { Injectable, Inject, Logger, OnModuleInit } from "@nestjs/common";
+import { EventEmitter2 } from "@nestjs/event-emitter";
 import { OrderPlacedEvent } from "../../domain/events/order-placed.event.js";
-import { OrderSchema } from "../../infrastructure/order.entity.js";
+import { ORDER_REPOSITORY, OrderRepository } from "../../port/order.repo.interface.js";
+import { ErrOrderNotFound } from "../../domain/order.errors.js";
 import { STOCK_DECREASER, StockDecreaser } from "../../../shared/port/stock-decreaser.port.js";
 import { STOCK_RESTORER, StockRestorer } from "../../../shared/port/stock-restorer.port.js";
 import { COUPON_USER, CouponUser } from "../../../shared/port/coupon-user.port.js";
 
 @Injectable()
-export class OrderPlacementSaga {
+export class OrderPlacementSaga implements OnModuleInit {
+  private readonly logger = new Logger(OrderPlacementSaga.name);
+
   constructor(
-    @Inject(STOCK_DECREASER) private stockDecreaser: StockDecreaser,
-    @Inject(STOCK_RESTORER) private stockRestorer: StockRestorer,
-    @Inject(COUPON_USER) private couponUser: CouponUser,
-    private em: EntityManager,
+    @Inject(STOCK_DECREASER) private readonly stockDecreaser: StockDecreaser,
+    @Inject(STOCK_RESTORER) private readonly stockRestorer: StockRestorer,
+    @Inject(COUPON_USER) private readonly couponUser: CouponUser,
+    @Inject(ORDER_REPOSITORY) private readonly orderRepo: OrderRepository,
+    private readonly eventEmitter: EventEmitter2,
   ) {}
+
+  onModuleInit(): void {
+    this.eventEmitter.on("order.placed", (event: OrderPlacedEvent) => this.handle(event));
+  }
 
   async handle(event: OrderPlacedEvent): Promise<void> {
     const decreasedProducts: { productId: string; quantity: number }[] = [];
@@ -31,46 +39,54 @@ export class OrderPlacementSaga {
         await this.confirmOrder(event.orderId);
       }
     } catch (error) {
-      for (const item of decreasedProducts) {
-        try {
-          await this.stockRestorer.restoreStock(item.productId, item.quantity);
-        } catch {
-          // log compensation failure - best effort
-        }
-      }
-
+      await this.compensate(decreasedProducts);
       await this.failOrder(event.orderId);
-
       throw error;
     }
   }
 
+  private async compensate(decreasedProducts: { productId: string; quantity: number }[]): Promise<void> {
+    for (const item of decreasedProducts) {
+      try {
+        await this.stockRestorer.restoreStock(item.productId, item.quantity);
+      } catch (compensationError) {
+        this.logger.error(
+          `Failed to restore stock for product ${item.productId} (qty: ${item.quantity})`,
+          compensationError instanceof Error ? compensationError.stack : compensationError,
+        );
+      }
+    }
+  }
+
   private async confirmOrder(orderId: string): Promise<void> {
-    await this.em.transactional(async (txEm) => {
-      const order = await txEm.findOneOrFail(OrderSchema, { id: orderId });
-      order.confirm();
-      await txEm.flush();
-    });
+    const order = await this.orderRepo.findById(orderId);
+    if (!order) throw ErrOrderNotFound();
+    order.confirm();
+    await this.orderRepo.update(order);
+    this.logger.log(`Order ${orderId} confirmed`);
   }
 
   private async applyDiscountAndConfirm(orderId: string, percent: number): Promise<void> {
-    await this.em.transactional(async (txEm) => {
-      const order = await txEm.findOneOrFail(OrderSchema, { id: orderId });
-      order.applyDiscount(percent);
-      order.confirm();
-      await txEm.flush();
-    });
+    const order = await this.orderRepo.findById(orderId);
+    if (!order) throw ErrOrderNotFound();
+    order.applyDiscount(percent);
+    order.confirm();
+    await this.orderRepo.update(order);
+    this.logger.log(`Order ${orderId} confirmed with ${percent}% discount`);
   }
 
   private async failOrder(orderId: string): Promise<void> {
     try {
-      await this.em.transactional(async (txEm) => {
-        const order = await txEm.findOneOrFail(OrderSchema, { id: orderId });
-        order.fail();
-        await txEm.flush();
-      });
-    } catch {
-      // log failure - best effort
+      const order = await this.orderRepo.findById(orderId);
+      if (!order) throw ErrOrderNotFound();
+      order.fail();
+      await this.orderRepo.update(order);
+      this.logger.warn(`Order ${orderId} failed`);
+    } catch (failError) {
+      this.logger.error(
+        `Failed to mark order ${orderId} as FAILED`,
+        failError instanceof Error ? failError.stack : failError,
+      );
     }
   }
 }

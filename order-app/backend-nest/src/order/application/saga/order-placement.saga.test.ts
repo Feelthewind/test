@@ -1,45 +1,38 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { OrderPlacementSaga } from "./order-placement.saga.js";
 import { OrderPlacedEvent } from "../../domain/events/order-placed.event.js";
+import { Order } from "../../domain/order.js";
+
+function createPendingOrder(id: string): Order {
+  return new Order(id, "user-1", [], 10000, 0, 10000, "PENDING", new Date());
+}
 
 describe("OrderPlacementSaga", () => {
   const mockStockDecreaser = { decreaseStock: vi.fn() };
   const mockStockRestorer = { restoreStock: vi.fn() };
   const mockCouponUser = { useCoupon: vi.fn() };
 
-  let confirmedOrders: string[];
-  let failedOrders: string[];
-  let discountApplied: { orderId: string; percent: number }[];
-
-  const mockEm = {
-    transactional: vi.fn(async (fn: Function) => {
-      const txEm = {
-        findOneOrFail: vi.fn((_schema: any, filter: any) => {
-          return {
-            id: filter.id,
-            confirm: () => { confirmedOrders.push(filter.id); },
-            fail: () => { failedOrders.push(filter.id); },
-            applyDiscount: (percent: number) => { discountApplied.push({ orderId: filter.id, percent }); },
-          };
-        }),
-        flush: vi.fn(),
-      };
-      return fn(txEm);
-    }),
+  const orders = new Map<string, Order>();
+  const mockOrderRepo = {
+    create: vi.fn(),
+    findById: vi.fn((id: string) => Promise.resolve(orders.get(id) ?? null)),
+    findByUserId: vi.fn(),
+    update: vi.fn(),
   };
+  const mockEventEmitter = { on: vi.fn() };
 
   let saga: OrderPlacementSaga;
 
   beforeEach(() => {
     vi.clearAllMocks();
-    confirmedOrders = [];
-    failedOrders = [];
-    discountApplied = [];
+    orders.clear();
+    orders.set("order-1", createPendingOrder("order-1"));
     saga = new OrderPlacementSaga(
       mockStockDecreaser,
       mockStockRestorer,
       mockCouponUser,
-      mockEm as any,
+      mockOrderRepo,
+      mockEventEmitter as any,
     );
   });
 
@@ -53,7 +46,9 @@ describe("OrderPlacementSaga", () => {
 
     expect(mockStockDecreaser.decreaseStock).toHaveBeenCalledWith("p1", 2);
     expect(mockStockDecreaser.decreaseStock).toHaveBeenCalledWith("p2", 1);
-    expect(confirmedOrders).toContain("order-1");
+    const order = orders.get("order-1")!;
+    expect(order.status).toBe("CONFIRMED");
+    expect(mockOrderRepo.update).toHaveBeenCalled();
   });
 
   it("applies coupon discount and confirms order", async () => {
@@ -66,8 +61,9 @@ describe("OrderPlacementSaga", () => {
     await saga.handle(event);
 
     expect(mockCouponUser.useCoupon).toHaveBeenCalledWith("COUPON20", "user-1");
-    expect(discountApplied).toEqual([{ orderId: "order-1", percent: 20 }]);
-    expect(confirmedOrders).toContain("order-1");
+    const order = orders.get("order-1")!;
+    expect(order.discount).toBe(20);
+    expect(order.status).toBe("CONFIRMED");
   });
 
   it("compensates stock and fails order on stock decrease error", async () => {
@@ -84,7 +80,8 @@ describe("OrderPlacementSaga", () => {
 
     expect(mockStockRestorer.restoreStock).toHaveBeenCalledWith("p1", 2);
     expect(mockStockRestorer.restoreStock).not.toHaveBeenCalledWith("p2", 5);
-    expect(failedOrders).toContain("order-1");
+    const order = orders.get("order-1")!;
+    expect(order.status).toBe("FAILED");
   });
 
   it("compensates stock and fails order on coupon error", async () => {
@@ -97,7 +94,8 @@ describe("OrderPlacementSaga", () => {
     await expect(saga.handle(event)).rejects.toThrow("Coupon not found");
 
     expect(mockStockRestorer.restoreStock).toHaveBeenCalledWith("p1", 1);
-    expect(failedOrders).toContain("order-1");
+    const order = orders.get("order-1")!;
+    expect(order.status).toBe("FAILED");
   });
 
   it("still fails order even if compensation fails", async () => {
@@ -113,6 +111,12 @@ describe("OrderPlacementSaga", () => {
 
     await expect(saga.handle(event)).rejects.toThrow("Out of stock");
 
-    expect(failedOrders).toContain("order-1");
+    const order = orders.get("order-1")!;
+    expect(order.status).toBe("FAILED");
+  });
+
+  it("registers event handler on module init", () => {
+    saga.onModuleInit();
+    expect(mockEventEmitter.on).toHaveBeenCalledWith("order.placed", expect.any(Function));
   });
 });
