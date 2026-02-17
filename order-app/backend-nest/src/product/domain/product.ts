@@ -1,0 +1,30 @@
+import { AggregateRoot } from "../../shared/domain/aggregate-root.js";
+import { ErrInvalidAmount, ErrOutOfStock } from "./product.errors.js";
+
+export class Product extends AggregateRoot {
+  constructor(
+    public id: string,
+    public name: string,
+    public price: number,
+    public stock: number,
+  ) {
+    super();
+  }
+
+  decreaseStock(amount: number): void {
+    if (amount < 0) {
+      throw ErrInvalidAmount();
+    }
+    if (this.stock - amount < 0) {
+      throw ErrOutOfStock();
+    }
+    this.stock -= amount;
+  }
+
+  restoreStock(amount: number): void {
+    if (amount < 0) {
+      throw ErrInvalidAmount();
+    }
+    this.stock += amount;
+  }
+}
