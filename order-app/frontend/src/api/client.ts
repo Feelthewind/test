@@ -1,5 +1,15 @@
 const API_BASE = "http://localhost:3000";
 
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    public code: string,
+    public status: number,
+  ) {
+    super(message);
+  }
+}
+
 export const customFetch = async <T>({
   url,
   method,
@@ -31,8 +41,10 @@ export const customFetch = async <T>({
 
   if (!response.ok) {
     const error = await response.json().catch(() => ({}));
-    throw new Error(
+    throw new ApiError(
       error.message || `Request failed with status ${response.status}`,
+      error.code || "UNKNOWN",
+      response.status,
     );
   }
 

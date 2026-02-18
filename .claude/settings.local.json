@@ -6,7 +6,12 @@
       "Bash(npm run generate:spec:*)",
       "Bash(npm run test:run:*)",
       "Bash(npm run generate:api:*)",
-      "Bash(npx tsc:*)"
+      "Bash(npx tsc:*)",
+      "Bash(npx vitest --version)",
+      "Bash(npx vitest:*)",
+      "Bash(npm uninstall:*)",
+      "Bash(docker-compose up:*)",
+      "Bash(npm ls:*)"
     ]
   }
 }

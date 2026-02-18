@@ -6,6 +6,7 @@ import { ErrOrderNotFound } from "../../domain/order.errors.js";
 import { STOCK_DECREASER, StockDecreaser } from "../../../shared/port/stock-decreaser.port.js";
 import { STOCK_RESTORER, StockRestorer } from "../../../shared/port/stock-restorer.port.js";
 import { COUPON_USER, CouponUser } from "../../../shared/port/coupon-user.port.js";
+import { COUPON_RESTORER, CouponRestorer } from "../../../shared/port/coupon-restorer.port.js";
 
 @Injectable()
 export class OrderPlacementSaga implements OnModuleInit {
@@ -15,6 +16,7 @@ export class OrderPlacementSaga implements OnModuleInit {
     @Inject(STOCK_DECREASER) private readonly stockDecreaser: StockDecreaser,
     @Inject(STOCK_RESTORER) private readonly stockRestorer: StockRestorer,
     @Inject(COUPON_USER) private readonly couponUser: CouponUser,
+    @Inject(COUPON_RESTORER) private readonly couponRestorer: CouponRestorer,
     @Inject(ORDER_REPOSITORY) private readonly orderRepo: OrderRepository,
     private readonly eventEmitter: EventEmitter2,
   ) {}
@@ -25,6 +27,7 @@ export class OrderPlacementSaga implements OnModuleInit {
 
   async handle(event: OrderPlacedEvent): Promise<void> {
     const decreasedProducts: { productId: string; quantity: number }[] = [];
+    let couponUsed = false;
 
     try {
       for (const item of event.items) {
@@ -34,24 +37,39 @@ export class OrderPlacementSaga implements OnModuleInit {
 
       if (event.couponCode) {
         const percent = await this.couponUser.useCoupon(event.couponCode, event.userId);
+        couponUsed = true;
         await this.applyDiscountAndConfirm(event.orderId, percent);
       } else {
         await this.confirmOrder(event.orderId);
       }
     } catch (error) {
-      await this.compensate(decreasedProducts);
+      await this.compensate(decreasedProducts, couponUsed ? { code: event.couponCode!, userId: event.userId } : null);
       await this.failOrder(event.orderId);
       throw error;
     }
   }
 
-  private async compensate(decreasedProducts: { productId: string; quantity: number }[]): Promise<void> {
+  private async compensate(
+    decreasedProducts: { productId: string; quantity: number }[],
+    usedCoupon: { code: string; userId: string } | null,
+  ): Promise<void> {
     for (const item of decreasedProducts) {
       try {
         await this.stockRestorer.restoreStock(item.productId, item.quantity);
       } catch (compensationError) {
         this.logger.error(
           `Failed to restore stock for product ${item.productId} (qty: ${item.quantity})`,
+          compensationError instanceof Error ? compensationError.stack : compensationError,
+        );
+      }
+    }
+
+    if (usedCoupon) {
+      try {
+        await this.couponRestorer.restoreCoupon(usedCoupon.code, usedCoupon.userId);
+      } catch (compensationError) {
+        this.logger.error(
+          `Failed to restore coupon ${usedCoupon.code} for user ${usedCoupon.userId}`,
           compensationError instanceof Error ? compensationError.stack : compensationError,
         );
       }

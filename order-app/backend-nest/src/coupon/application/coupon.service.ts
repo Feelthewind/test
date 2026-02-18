@@ -6,9 +6,10 @@ import { ErrCouponNotFound } from "../domain/coupon.errors.js";
 import { COUPON_REPOSITORY, CouponRepository } from "../port/coupon.repo.interface.js";
 import { CouponSchema } from "../infrastructure/coupon.entity.js";
 import { CouponUser } from "../../shared/port/coupon-user.port.js";
+import { CouponRestorer } from "../../shared/port/coupon-restorer.port.js";
 
 @Injectable()
-export class CouponService implements CouponUser {
+export class CouponService implements CouponUser, CouponRestorer {
   private readonly logger = new Logger(CouponService.name);
 
   constructor(
@@ -40,6 +41,18 @@ export class CouponService implements CouponUser {
       await txEm.flush();
       this.logger.log(`Used coupon ${code} for user ${userId}`);
       return coupon.percent;
+    });
+  }
+
+  async restoreCoupon(code: string, userId: string): Promise<void> {
+    return this.em.transactional(async (txEm) => {
+      const coupon = await txEm.findOne(CouponSchema, { code, userId });
+      if (!coupon) {
+        throw ErrCouponNotFound();
+      }
+      coupon.restore();
+      await txEm.flush();
+      this.logger.log(`Restored coupon ${code} for user ${userId}`);
     });
   }
 }

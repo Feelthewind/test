@@ -26,4 +26,8 @@ export class Coupon extends AggregateRoot {
     this.validate();
     this.used = true;
   }
+
+  restore(): void {
+    this.used = false;
+  }
 }

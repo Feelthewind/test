@@ -11,6 +11,7 @@ describe("OrderPlacementSaga", () => {
   const mockStockDecreaser = { decreaseStock: vi.fn() };
   const mockStockRestorer = { restoreStock: vi.fn() };
   const mockCouponUser = { useCoupon: vi.fn() };
+  const mockCouponRestorer = { restoreCoupon: vi.fn() };
 
   const orders = new Map<string, Order>();
   const mockOrderRepo = {
@@ -31,6 +32,7 @@ describe("OrderPlacementSaga", () => {
       mockStockDecreaser,
       mockStockRestorer,
       mockCouponUser,
+      mockCouponRestorer,
       mockOrderRepo,
       mockEventEmitter as any,
     );
@@ -94,8 +96,24 @@ describe("OrderPlacementSaga", () => {
     await expect(saga.handle(event)).rejects.toThrow("Coupon not found");
 
     expect(mockStockRestorer.restoreStock).toHaveBeenCalledWith("p1", 1);
+    expect(mockCouponRestorer.restoreCoupon).not.toHaveBeenCalled();
     const order = orders.get("order-1")!;
     expect(order.status).toBe("FAILED");
+  });
+
+  it("restores coupon when applyDiscountAndConfirm fails after coupon used", async () => {
+    mockCouponUser.useCoupon.mockResolvedValue(20);
+    // findById returns null to simulate applyDiscountAndConfirm failure
+    orders.delete("order-1");
+
+    const event = new OrderPlacedEvent("order-1", "user-1", [
+      { productId: "p1", name: "A", price: 100, quantity: 1 },
+    ], "COUPON20");
+
+    await expect(saga.handle(event)).rejects.toThrow();
+
+    expect(mockCouponRestorer.restoreCoupon).toHaveBeenCalledWith("COUPON20", "user-1");
+    expect(mockStockRestorer.restoreStock).toHaveBeenCalledWith("p1", 1);
   });
 
   it("still fails order even if compensation fails", async () => {

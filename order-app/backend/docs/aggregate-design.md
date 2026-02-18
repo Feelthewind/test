@@ -10,6 +10,9 @@ Aggregate인지 판단하는 두 가지 기준:
 1. **독립적인 라이프사이클** — 다른 것 없이도 혼자 생성/수정/삭제될 수 있는가?
 2. **자체 불변식** — 자기 규칙을 스스로 지키는가?
 
+> **"혼자 태어나고, 혼자 변하고, 혼자 죽을 수 있으며, 자기 규칙은 자기가 지킨다"**
+> → 별도의 Aggregate
+
 ---
 
 ## 현재 도메인의 Aggregate 경계
@@ -112,15 +115,6 @@ OrderItem은 **Order 없이는 존재 의미가 없다.**
 
 ---
 
-### 한 줄 기준
-
-> **"혼자 태어나고, 혼자 변하고, 혼자 죽을 수 있으며, 자기 규칙은 자기가 지킨다"**
-> → 별도의 Aggregate
-
-Product, Coupon, Order 세 개 모두 이 조건을 만족하므로 각각 독립 Aggregate이다.
-
----
-
 ## 현재 문제: 트랜잭션 경계 위반
 
 `OrderService.placeOrder()`가 하나의 트랜잭션에서 3개 Aggregate를 동시에 수정한다.
@@ -141,6 +135,25 @@ DDD 원칙: **하나의 트랜잭션에서는 하나의 Aggregate만 수정한�
 - 결합도: OrderService가 Product와 Coupon의 내부 동작까지 알아야 함
 
 해결 방향은 **Domain Event + Eventual Consistency** 또는 **Saga 패턴**이다.
+
+```
+1. OrderService
+   └─ Order.create(status: PENDING)     → orders 1 row INSERT (트랜잭션 1)
+   └─ 도메인 이벤트 발행: OrderPlaced
+
+2. ProductEventHandler (OrderPlaced 수신)
+   └─ Product.decreaseStock()           → products 1 row UPDATE (트랜잭션 2)
+   └─ 실패 시: StockReservationFailed 발행
+
+3. CouponEventHandler (OrderPlaced 수신)
+   └─ Coupon.use()                      → coupons 1 row UPDATE (트랜잭션 3)
+   └─ 실패 시: CouponUseFailed 발행
+
+4. OrderConfirmHandler (모두 성공 시)
+   └─ Order.confirm()                   → orders 1 row UPDATE (트랜잭션 4)
+```
+
+각 단계가 독립적인 트랜잭션이며, 각각 1 Aggregate만 수정한다.
 
 ---
 
@@ -338,25 +351,27 @@ Product는 독립 Aggregate이다. Order 안에 넣으면:
 - Product의 stock을 수정하려면 Order를 통해야 한다
 - 같은 Product가 여러 Order에 내장되면 데이터 불일치가 발생한다
 
-#### 3. Aggregate 간 DB 조인 (`$lookup` / `JOIN`)
+#### 3. Aggregate 간 DB 조인으로 쓰기
 
 ```javascript
-// MongoDB
+// MongoDB — 쓰기 시 $lookup으로 다른 Aggregate를 끌어옴
 db.orders.aggregate([
   { $lookup: { from: "products", localField: "items.productId", foreignField: "_id", as: "products" } }
 ])
 ```
 
 ```sql
--- PostgreSQL
+-- PostgreSQL — 쓰기 시 JOIN으로 다른 Aggregate를 끌어옴
 SELECT * FROM orders o
 JOIN products p ON p.id = ANY(
   SELECT jsonb_array_elements(o.items)->>'productId'
 );
 ```
 
-Aggregate 경계를 쿼리 시점에 무너뜨리는 것이다.
+**쓰기 모델에서** Aggregate 경계를 쿼리 시점에 무너뜨리는 것이다.
 Order가 필요한 Product 정보는 이미 `items` 안에 스냅샷으로 존재한다.
+
+(단, **읽기 전용 쿼리에서의 JOIN은 허용된다.** 다음 섹션 참조.)
 
 ---
 
@@ -413,75 +428,290 @@ Aggregate를 올바르게 설계하면, **하나의 쓰기 작업 = 하나의 Ag
 **1 Aggregate = 1 Row/Document이므로, 단일 row 수정은 DB가 원자적으로 보장한다.**
 별도의 트랜잭션 관리가 필요 없다.
 
-### 그러면 여러 Aggregate를 걸치는 작업은?
+여러 Aggregate를 걸치는 작업(`placeOrder`)은
+Domain Event로 분리하여 각각 독립 트랜잭션으로 처리한다. (위의 "현재 문제" 섹션 참조)
 
-`placeOrder()`처럼 Product 재고 감소 + Coupon 사용 + Order 생성이 동시에 필요한 경우,
-DDD에서는 **Domain Event + Eventual Consistency**로 해결한다.
+---
 
-```
-1. OrderService
-   └─ Order.create(status: PENDING)     → orders 1 row INSERT (트랜잭션 1)
-   └─ 도메인 이벤트 발행: OrderPlaced
-
-2. ProductEventHandler (OrderPlaced 수신)
-   └─ Product.decreaseStock()           → products 1 row UPDATE (트랜잭션 2)
-   └─ 실패 시: StockReservationFailed 발행
-
-3. CouponEventHandler (OrderPlaced 수신)
-   └─ Coupon.use()                      → coupons 1 row UPDATE (트랜잭션 3)
-   └─ 실패 시: CouponUseFailed 발행
-
-4. OrderConfirmHandler (모두 성공 시)
-   └─ Order.confirm()                   → orders 1 row UPDATE (트랜잭션 4)
-```
-
-각 단계가 **독립적인 트랜잭션**이며, 각각 1 Aggregate만 수정한다.
-따라서 **multi-row 트랜잭션이 필요 없다.**
-
-### 읽기(Query): 조인이 필요할 수 있다
+### 읽기(Query): Aggregate 경계를 무시해도 된다
 
 쓰기와 달리, 읽기에서는 여러 Aggregate의 데이터를 조합해서 보여줘야 할 때가 있다.
 
 ```
 예: "주문 목록 + 각 상품의 현재 재고"를 한 화면에 보여줘야 할 때
+┌──────────┬────────────┬──────────┐
+│ 주문번호  │ 상품명      │ 현재 재고 │
+├──────────┼────────────┼──────────┤
+│ order-1  │ MacBook    │ 48       │
+│ order-1  │ AirPods    │ 120      │
+│ order-2  │ iPad       │ 30       │
+└──────────┴────────────┴──────────┘
 ```
 
-이때 선택지는 두 가지이다:
+**읽기에서 JOIN이 허용되는 이유:** 불변식은 데이터를 **쓸 때** 깨진다.
+읽기만 하면 데이터를 변경하지 않으므로 Aggregate 경계를 넘어도 안전하다.
+
+이때 선택지는 세 가지이다:
+
+---
 
 #### 방법 1: 애플리케이션 레벨 조합
 
 ```typescript
-const order = await orderRepo.findById(orderId);
-const products = await productRepo.findByIds(
-  order.items.map(i => i.productId)
+// DB 왕복 2회
+const orders = await orderRepo.findByUserId("user-1");
+const productIds = orders.flatMap(o => o.items.map(i => i.productId));
+const products = await productRepo.findByIds(productIds);
+
+// 애플리케이션 메모리에서 직접 조합
+const result = orders.flatMap(order =>
+  order.items.map(item => ({
+    orderId: order.id,
+    productName: item.name,
+    currentStock: products.find(p => p.id === item.productId)!.stock,
+  }))
 );
-// 애플리케이션에서 조합
 ```
 
-각 Aggregate를 별도로 조회한 후 애플리케이션 코드에서 조합한다.
-Aggregate 경계를 존중하며, 간단한 경우에 적합하다.
+- Aggregate 경계를 존중
+- 간단한 경우에 적합
+- 화면이 복잡해지면 DB 왕복 횟수와 조합 로직이 늘어남
 
-#### 방법 2: CQRS (Command Query Responsibility Segregation)
+---
 
-쓰기 모델(Aggregate)과 읽기 모델(Read Model)을 분리한다.
-
-```
-쓰기: Aggregate 단위로 저장 (orders, products, coupons 테이블)
-읽기: 조회 전용 뷰/테이블 (order_summary_view)
-```
+#### 방법 2: JOIN 쿼리 직접 실행
 
 ```sql
--- 읽기 전용 뷰: Aggregate 경계와 무관하게 자유롭게 JOIN
-CREATE VIEW order_summary_view AS
-SELECT o.id, o.status, p.name, p.stock
-FROM orders o, jsonb_array_elements(o.items) item
-JOIN products p ON p.id = item->>'productId';
+SELECT o.id AS order_id, item->>'name' AS product_name, p.stock
+FROM orders o, jsonb_array_elements(o.items) AS item
+JOIN products p ON p.id = item->>'productId'
+WHERE o.user_id = 'user-1';
 ```
 
-읽기 모델은 Aggregate 경계의 제약을 받지 않는다.
-조회 성능이 중요한 복잡한 화면에 적합하다.
+```typescript
+// DB 왕복 1회, 조합 로직 없음
+const result = await db.query(위의_SQL, [userId]);
+```
 
-### 정리
+- DB가 JOIN과 필터링을 처리하므로 효율적
+- 페이징(`LIMIT/OFFSET`), 정렬(`ORDER BY`) 등을 SQL로 처리 가능
+- DB View(`CREATE VIEW`)는 이 JOIN 쿼리에 이름을 붙인 것일 뿐, 본질적으로 같다
+
+```sql
+-- View = JOIN 쿼리의 별칭. 성능 차이 없음.
+CREATE VIEW order_detail_view AS
+SELECT o.id AS order_id, item->>'name' AS product_name, p.stock
+FROM orders o, jsonb_array_elements(o.items) AS item
+JOIN products p ON p.id = item->>'productId';
+
+-- 사용할 때
+SELECT * FROM order_detail_view WHERE order_id = 'order-1';
+```
+
+**방법 1과의 차이:**
+
+```
+                     애플리케이션 조합         DB JOIN
+                     ─────────────         ───────
+DB 왕복               N번 (Aggregate 수)    1번
+조합 로직              직접 작성             DB가 처리
+페이징/정렬            애플리케이션에서 처리   LIMIT, ORDER BY
+필터링                 전부 가져온 뒤 필터    WHERE 조건으로 DB에서 필터
+```
+
+---
+
+#### 방법 3: CQRS — 쓰기 모델과 읽기 모델을 분리
+
+```
+CQRS = Command Query Responsibility Segregation
+       (명령)   (조회)  (책임)       (분리)
+```
+
+핵심 아이디어:
+
+```
+쓰기(Command)는 Aggregate를 쓴다 → 불변식 보호가 중요 → 경계 엄격히 지킴
+읽기(Query)는 화면에 맞춘 별도 모델을 읽는다 → 불변식과 무관 → JOIN 자유
+```
+
+```
+┌─────────────────────────────────────────────────────────┐
+│                                                         │
+│  [클라이언트]                                            │
+│      │                                                  │
+│      ├── 쓰기 요청 ──→ [Aggregate]                       │
+│      │                  Order / Product / Coupon         │
+│      │                  각각 독립, JOIN 없음, 트랜잭션 없음 │
+│      │                       │                          │
+│      │                       │ 변경 시 동기화              │
+│      │                       ▼                          │
+│      └── 읽기 요청 ──→ [읽기 전용 모델]                    │
+│                         JOIN 자유, 화면에 최적화           │
+│                                                         │
+└─────────────────────────────────────────────────────────┘
+```
+
+방법 2(JOIN 쿼리)와의 차이:
+방법 2는 원본 테이블을 직접 JOIN한다.
+CQRS는 **미리 계산해둔 별도 테이블**에서 읽으므로, 조회 시 JOIN이 아예 필요 없다.
+
+---
+
+##### CQRS 읽기 모델의 구체적 형태
+
+**이벤트 기반으로 별도 읽기 테이블을 갱신한다:**
+
+```sql
+CREATE TABLE order_summary_read (
+  order_id      TEXT,
+  product_id    TEXT,
+  product_name  TEXT,
+  current_stock INTEGER,
+  coupon_code   TEXT,
+  final_amount  INTEGER,
+  status        TEXT,
+  PRIMARY KEY (order_id, product_id)
+);
+```
+
+```typescript
+// 이벤트 핸들러: Order가 생성되면 읽기 테이블에 INSERT
+async handleOrderPlaced(event: OrderPlaced) {
+  for (const item of event.items) {
+    await db.query(
+      "INSERT INTO order_summary_read (order_id, product_id, product_name, ...) VALUES ($1, $2, $3, ...)",
+      [event.orderId, item.productId, item.name, ...]
+    );
+  }
+}
+
+// 이벤트 핸들러: Product 재고가 바뀌면 읽기 테이블의 해당 row만 UPDATE
+async handleStockChanged(event: StockChanged) {
+  await db.query(
+    "UPDATE order_summary_read SET current_stock = $1 WHERE product_id = $2",
+    [event.newStock, event.productId]
+  );
+}
+```
+
+조회할 때는 JOIN 없이 단일 테이블 SELECT:
+
+```sql
+SELECT * FROM order_summary_read WHERE order_id = 'order-1';
+```
+
+**방법 2(JOIN)와의 차이:**
+
+```
+                     방법 2: JOIN 쿼리       방법 3: CQRS 읽기 테이블
+                     ────────────          ──────────────────────
+조회 시점             매번 JOIN 실행          미리 계산된 결과 조회
+조회 성능             테이블 크기에 따라 느려짐  항상 빠름 (단일 테이블)
+데이터 최신성          항상 최신              이벤트 처리 지연만큼 늦을 수 있음
+구현 복잡도           낮음                   높음 (이벤트 핸들러 필요)
+적합한 상황           데이터 적거나 조회 빈도 낮을 때  대규모 트래픽, 조회 성능 중요할 때
+```
+
+---
+
+##### 화면 기획이 바뀌면 읽기 모델은 어떻게 하나?
+
+읽기 모델은 **원본 데이터(Aggregate)에서 파생된 복사본**이다.
+원본이 살아있으므로 언제든 다시 만들 수 있다.
+
+**JOIN 쿼리 / DB View 방식:**
+
+화면 변경 시 SQL만 수정하면 된다. 데이터 마이그레이션 불필요.
+
+```sql
+-- 기존
+CREATE VIEW order_detail_view AS
+SELECT o.id, item->>'name', p.stock FROM ...;
+
+-- "쿠폰 코드도 보여줘야 해" → View 교체만 하면 끝
+CREATE OR REPLACE VIEW order_detail_view AS
+SELECT o.id, item->>'name', p.stock, c.code AS coupon_code FROM ...
+LEFT JOIN coupons c ON ...;
+```
+
+**CQRS 별도 테이블 방식:**
+
+스키마 변경이 필요하지만, Blue-Green 교체로 안전하게 처리한다.
+
+```
+[1단계] 새 테이블 생성 + 데이터 채우기 (서비스 영향 없음)
+─────────────────────────────────────────────────────
+기존 테이블: order_summary_read        ← 서비스가 읽는 중
+새 테이블:   order_summary_read_new    ← 백그라운드에서 생성
+
+CREATE TABLE order_summary_read_new AS
+SELECT o.id, item->>'name', p.stock, c.code AS coupon_code
+FROM orders o, jsonb_array_elements(o.items) item
+JOIN products p ON p.id = item->>'productId'
+LEFT JOIN coupons c ON c.user_id = o.user_id;
+
+[2단계] 이름 교체 (순간적, 원자적)
+─────────────────────────────────
+BEGIN;
+  ALTER TABLE order_summary_read     RENAME TO order_summary_read_old;
+  ALTER TABLE order_summary_read_new RENAME TO order_summary_read;
+COMMIT;
+-- 트랜잭션이므로 중간 상태가 없음. 읽기 중단 없음.
+
+[3단계] 정리
+─────────
+DROP TABLE order_summary_read_old;
+```
+
+```
+시간 ──────────────────────────────────────────────→
+
+서비스:  [기존 테이블 읽기]──────────┤├──[새 테이블 읽기]──→
+                                  ↑
+                            교체 순간 (ms 단위)
+
+백그라운드: [새 테이블 생성 + 데이터 채움]
+```
+
+- 서비스 중단 없음
+- 기존 데이터에 영향 없음
+- 실패해도 기존 테이블이 그대로 있으므로 롤백 불필요
+
+**왜 안전한가?**
+
+```
+읽기 테이블은 파생 데이터다.
+원본(orders, products, coupons)이 살아있으므로
+언제든 원본에서 다시 만들 수 있다.
+
+일반 테이블 마이그레이션:
+  orders 테이블 스키마 변경 → 실패하면 데이터 손실 위험
+
+읽기 테이블 마이그레이션:
+  order_summary_read 재생성 → 실패하면 그냥 다시 만들면 됨
+  원본 데이터(orders)는 건드리지 않았으니까.
+```
+
+---
+
+##### 세 가지 방법 비교
+
+```
+                     애플리케이션 조합    JOIN 쿼리 / DB View    CQRS 별도 테이블
+                     ─────────────    ────────────────    ──────────────
+DB 왕복               N번              1번                 1번
+조회 시 JOIN          없음              있음 (매번 실행)      없음 (미리 계산)
+조회 성능             보통              보통                 빠름
+데이터 최신성          최신              최신                 약간 지연 가능
+화면 변경 시 비용      코드 수정          SQL 수정             테이블 재생성
+구현 복잡도           낮음              낮음                 높음
+적합한 상황           간단한 조합         중간 복잡도           대규모, 성능 중요
+```
+
+---
+
+## 전체 정리
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -496,13 +726,10 @@ JOIN products p ON p.id = item->>'productId';
 │                                                              │
 │  읽기(Query)                                                  │
 │  ──────────                                                   │
+│  → Aggregate 경계를 무시해도 된다 (읽기는 불변식을 깨지 않으니까)  │
 │  → 간단한 경우: 애플리케이션 레벨 조합                           │
-│  → 복잡한 경우: CQRS로 읽기 전용 모델 분리 (JOIN 자유)           │
+│  → 보통의 경우: JOIN 쿼리 직접 실행                              │
+│  → 대규모/고성능: CQRS로 읽기 전용 테이블 분리                    │
 │                                                              │
 └──────────────────────────────────────────────────────────────┘
 ```
-
-DDD에서 Aggregate를 올바르게 설계하면:
-- **쓰기 시 JOIN이 필요 없다** — Aggregate 내부 데이터는 내장, 외부는 ID 참조
-- **쓰기 시 multi-row 트랜잭션이 필요 없다** — 1 Aggregate = 1 저장 단위
-- **읽기 시에는 필요할 수 있다** — CQRS로 별도의 읽기 모델을 만들어 해결
