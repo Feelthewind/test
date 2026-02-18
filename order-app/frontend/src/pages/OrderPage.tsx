@@ -18,7 +18,7 @@ const ERROR_MESSAGES: Record<string, string> = {
   COUPON_EXPIRED: "만료된 쿠폰입니다",
 };
 
-function formatPrice(price: number): string {
+export function formatPrice(price: number): string {
   return `${price.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",")}원`;
 }
 

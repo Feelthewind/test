@@ -17,17 +17,18 @@ import { createOrderController } from "./order.controller.js";
 import { createTestORM } from "../test/create-test-orm.js";
 import { errorHandler } from "../app.js";
 import { MikroTransactionManager } from "../transaction.mikro.js";
-import {
-  productA,
-  productB,
-  couponSave20,
-  errorProductNotFound,
-  errorOutOfStock,
-  errorCouponNotFound,
-  errorCouponUsed,
-  errorCouponExpired,
-  errorOrderNotFound,
-} from "#shared/fixtures/index.js";
+
+const PRODUCT_A = { id: "p-1", name: "상품A", price: 10000 } as const;
+const PRODUCT_B = { id: "p-2", name: "상품B", price: 5000 } as const;
+const COUPON = { id: "c-1", code: "SAVE20", userId: "user-1", percent: 20, expiresAt: "2099-12-31" } as const;
+const ERROR_CODES = {
+  PRODUCT_NOT_FOUND: "PRODUCT_NOT_FOUND",
+  OUT_OF_STOCK: "OUT_OF_STOCK",
+  COUPON_NOT_FOUND: "COUPON_NOT_FOUND",
+  COUPON_USED: "COUPON_USED",
+  COUPON_EXPIRED: "COUPON_EXPIRED",
+  ORDER_NOT_FOUND: "ORDER_NOT_FOUND",
+} as const;
 
 describe("Order API", () => {
   let orm: MikroORM;
@@ -81,16 +82,16 @@ describe("Order API", () => {
 
   describe("POST /orders", () => {
     it("201: 주문을 생성한다", async () => {
-      await seedProduct(productA.id, productA.name, productA.price, 10);
-      await seedProduct(productB.id, productB.name, productB.price, 5);
+      await seedProduct(PRODUCT_A.id, PRODUCT_A.name, PRODUCT_A.price, 10);
+      await seedProduct(PRODUCT_B.id, PRODUCT_B.name, PRODUCT_B.price, 5);
 
       const res = await request(app)
         .post("/orders")
         .send({
           userId: "user-1",
           items: [
-            { productId: productA.id, quantity: 2 },
-            { productId: productB.id, quantity: 1 },
+            { productId: PRODUCT_A.id, quantity: 2 },
+            { productId: PRODUCT_B.id, quantity: 1 },
           ],
         });
 
@@ -98,8 +99,8 @@ describe("Order API", () => {
       expect(res.body).toMatchObject({
         userId: "user-1",
         items: [
-          { productId: productA.id, name: productA.name, price: productA.price, quantity: 2 },
-          { productId: productB.id, name: productB.name, price: productB.price, quantity: 1 },
+          { productId: PRODUCT_A.id, name: PRODUCT_A.name, price: PRODUCT_A.price, quantity: 2 },
+          { productId: PRODUCT_B.id, name: PRODUCT_B.name, price: PRODUCT_B.price, quantity: 1 },
         ],
         totalAmount: 25000,
         finalAmount: 25000,
@@ -125,69 +126,69 @@ describe("Order API", () => {
         });
 
       expect(res.status).toBe(404);
-      expect(res.body.code).toBe(errorProductNotFound.code);
+      expect(res.body.code).toBe(ERROR_CODES.PRODUCT_NOT_FOUND);
     });
 
     it("409: 재고가 부족하면 에러를 반환한다", async () => {
-      await seedProduct(productA.id, productA.name, productA.price, 2);
+      await seedProduct(PRODUCT_A.id, PRODUCT_A.name, PRODUCT_A.price, 2);
 
       const res = await request(app)
         .post("/orders")
         .send({
           userId: "user-1",
-          items: [{ productId: productA.id, quantity: 5 }],
+          items: [{ productId: PRODUCT_A.id, quantity: 5 }],
         });
 
       expect(res.status).toBe(409);
-      expect(res.body.code).toBe(errorOutOfStock.code);
+      expect(res.body.code).toBe(ERROR_CODES.OUT_OF_STOCK);
     });
   });
 
   describe("POST /orders (쿠폰 적용)", () => {
     it("201: 쿠폰을 적용하여 할인된 가격으로 주문을 생성한다", async () => {
-      await seedProduct(productA.id, productA.name, productA.price, 10);
-      await seedCoupon(couponSave20.id, couponSave20.code, couponSave20.userId, couponSave20.percent, new Date(couponSave20.expiresAt));
+      await seedProduct(PRODUCT_A.id, PRODUCT_A.name, PRODUCT_A.price, 10);
+      await seedCoupon(COUPON.id, COUPON.code, COUPON.userId, COUPON.percent, new Date(COUPON.expiresAt));
 
       const res = await request(app)
         .post("/orders")
         .send({
           userId: "user-1",
-          items: [{ productId: productA.id, quantity: 2 }],
-          couponCode: couponSave20.code,
+          items: [{ productId: PRODUCT_A.id, quantity: 2 }],
+          couponCode: COUPON.code,
         });
 
       expect(res.status).toBe(201);
       expect(res.body).toMatchObject({
         totalAmount: 20000,
-        discount: couponSave20.percent,
+        discount: COUPON.percent,
         finalAmount: 16000,
       });
     });
 
     it("404: 존재하지 않는 쿠폰이면 에러를 반환한다", async () => {
-      await seedProduct(productA.id, productA.name, productA.price, 10);
+      await seedProduct(PRODUCT_A.id, PRODUCT_A.name, PRODUCT_A.price, 10);
 
       const res = await request(app)
         .post("/orders")
         .send({
           userId: "user-1",
-          items: [{ productId: productA.id, quantity: 1 }],
+          items: [{ productId: PRODUCT_A.id, quantity: 1 }],
           couponCode: "NONEXISTENT",
         });
 
       expect(res.status).toBe(404);
-      expect(res.body.code).toBe(errorCouponNotFound.code);
+      expect(res.body.code).toBe(ERROR_CODES.COUPON_NOT_FOUND);
     });
 
     it("409: 이미 사용된 쿠폰이면 에러를 반환한다", async () => {
-      await seedProduct(productA.id, productA.name, productA.price, 10);
+      await seedProduct(PRODUCT_A.id, PRODUCT_A.name, PRODUCT_A.price, 10);
       await seedCoupon("c-1", "ONCE", "user-1", 10, new Date("2099-01-01"));
 
       await request(app)
         .post("/orders")
         .send({
           userId: "user-1",
-          items: [{ productId: productA.id, quantity: 1 }],
+          items: [{ productId: PRODUCT_A.id, quantity: 1 }],
           couponCode: "ONCE",
         });
 
@@ -195,40 +196,40 @@ describe("Order API", () => {
         .post("/orders")
         .send({
           userId: "user-1",
-          items: [{ productId: productA.id, quantity: 1 }],
+          items: [{ productId: PRODUCT_A.id, quantity: 1 }],
           couponCode: "ONCE",
         });
 
       expect(res.status).toBe(409);
-      expect(res.body.code).toBe(errorCouponUsed.code);
+      expect(res.body.code).toBe(ERROR_CODES.COUPON_USED);
     });
 
     it("409: 만료된 쿠폰이면 에러를 반환한다", async () => {
-      await seedProduct(productA.id, productA.name, productA.price, 10);
+      await seedProduct(PRODUCT_A.id, PRODUCT_A.name, PRODUCT_A.price, 10);
       await seedCoupon("c-1", "EXPIRED", "user-1", 10, new Date("2000-01-01"));
 
       const res = await request(app)
         .post("/orders")
         .send({
           userId: "user-1",
-          items: [{ productId: productA.id, quantity: 1 }],
+          items: [{ productId: PRODUCT_A.id, quantity: 1 }],
           couponCode: "EXPIRED",
         });
 
       expect(res.status).toBe(409);
-      expect(res.body.code).toBe(errorCouponExpired.code);
+      expect(res.body.code).toBe(ERROR_CODES.COUPON_EXPIRED);
     });
   });
 
   describe("GET /orders/:id", () => {
     it("200: 주문을 조회한다", async () => {
-      await seedProduct(productA.id, productA.name, productA.price, 10);
+      await seedProduct(PRODUCT_A.id, PRODUCT_A.name, PRODUCT_A.price, 10);
 
       const created = await request(app)
         .post("/orders")
         .send({
           userId: "user-1",
-          items: [{ productId: productA.id, quantity: 1 }],
+          items: [{ productId: PRODUCT_A.id, quantity: 1 }],
         });
 
       const res = await request(app).get(`/orders/${created.body.id}`);
@@ -237,7 +238,7 @@ describe("Order API", () => {
       expect(res.body).toMatchObject({
         id: created.body.id,
         userId: "user-1",
-        totalAmount: productA.price,
+        totalAmount: PRODUCT_A.price,
       });
     });
 
@@ -245,20 +246,20 @@ describe("Order API", () => {
       const res = await request(app).get("/orders/nonexistent");
 
       expect(res.status).toBe(404);
-      expect(res.body.code).toBe(errorOrderNotFound.code);
+      expect(res.body.code).toBe(ERROR_CODES.ORDER_NOT_FOUND);
     });
   });
 
   describe("GET /orders", () => {
     it("200: 사용자의 주문 목록을 조회한다", async () => {
-      await seedProduct(productA.id, productA.name, productA.price, 10);
+      await seedProduct(PRODUCT_A.id, PRODUCT_A.name, PRODUCT_A.price, 10);
 
       await request(app)
         .post("/orders")
-        .send({ userId: "user-1", items: [{ productId: productA.id, quantity: 1 }] });
+        .send({ userId: "user-1", items: [{ productId: PRODUCT_A.id, quantity: 1 }] });
       await request(app)
         .post("/orders")
-        .send({ userId: "user-1", items: [{ productId: productA.id, quantity: 1 }] });
+        .send({ userId: "user-1", items: [{ productId: PRODUCT_A.id, quantity: 1 }] });
 
       const res = await request(app)
         .get("/orders")
@@ -280,11 +281,11 @@ describe("Order API", () => {
 
   describe("POST /orders/:id/cancel", () => {
     it("204: 주문을 취소한다", async () => {
-      await seedProduct(productA.id, productA.name, productA.price, 10);
+      await seedProduct(PRODUCT_A.id, PRODUCT_A.name, PRODUCT_A.price, 10);
 
       const created = await request(app)
         .post("/orders")
-        .send({ userId: "user-1", items: [{ productId: productA.id, quantity: 1 }] });
+        .send({ userId: "user-1", items: [{ productId: PRODUCT_A.id, quantity: 1 }] });
 
       const res = await request(app)
         .post(`/orders/${created.body.id}/cancel`);
@@ -300,7 +301,7 @@ describe("Order API", () => {
         .post("/orders/nonexistent/cancel");
 
       expect(res.status).toBe(404);
-      expect(res.body.code).toBe(errorOrderNotFound.code);
+      expect(res.body.code).toBe(ERROR_CODES.ORDER_NOT_FOUND);
     });
   });
 });
