@@ -8,6 +8,7 @@ import { MikroProductRepository } from "../product/product.repo.mikro.js";
 import { ProductService } from "../product/product.service.js";
 import { Coupon } from "../coupon/coupon.js";
 import { CouponSchema } from "../coupon/coupon.entity.js";
+import { CouponService } from "../coupon/coupon.service.js";
 import { MikroCouponRepository } from "../coupon/coupon.repo.mikro.js";
 import { OrderSchema } from "./order.entity.js";
 import { MikroOrderRepository } from "./order.repo.mikro.js";
@@ -52,10 +53,13 @@ describe("Order API", () => {
     orm = await createTestORM([ProductSchema, CouponSchema, OrderSchema]);
     productRepo = new MikroProductRepository(orm.em);
     couponRepo = new MikroCouponRepository(orm.em);
+    const productService = new ProductService(productRepo);
+    const couponService = new CouponService(couponRepo);
     const orderService = new OrderService(
       new MikroOrderRepository(orm.em),
-      new ProductService(productRepo),
-      couponRepo,
+      productService,
+      productService,
+      couponService,
       new MikroTransactionManager(orm.em),
     );
     app = express();

@@ -48,10 +48,13 @@ export function createApp(em: EntityManager) {
   const txManager = new MikroTransactionManager(em);
 
   const productService = new ProductService(productRepo);
+  const couponService = new CouponService(couponRepo);
 
   app.use(createProductController(productService));
-  app.use(createCouponController(new CouponService(couponRepo)));
-  app.use(createOrderController(new OrderService(orderRepo, productService, couponRepo, txManager)));
+  app.use(createCouponController(couponService));
+  app.use(createOrderController(
+    new OrderService(orderRepo, productService, productService, couponService, txManager),
+  ));
 
   app.use(errorHandler);
 

@@ -1,4 +1,5 @@
 import { AppError } from "../error.js";
+import { AggregateRoot } from "../shared/domain/aggregate-root.js";
 
 export class OrderError extends AppError {}
 
@@ -20,7 +21,7 @@ export interface OrderItem {
   readonly quantity: number;
 }
 
-export class Order {
+export class Order extends AggregateRoot {
   constructor(
     public id: string,
     public userId: string,
@@ -30,9 +31,12 @@ export class Order {
     public finalAmount: number,
     public status: OrderStatus,
     public createdAt: Date,
-  ) {}
+    public couponCode?: string,
+  ) {
+    super();
+  }
 
-  static create(id: string, userId: string, items: OrderItem[]): Order {
+  static create(id: string, userId: string, items: OrderItem[], couponCode?: string): Order {
     if (items.length === 0) {
       throw ErrEmptyOrder();
     }
@@ -57,6 +61,7 @@ export class Order {
       totalAmount,
       "PENDING",
       new Date(),
+      couponCode,
     );
   }
 

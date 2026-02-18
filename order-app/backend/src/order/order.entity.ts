@@ -13,5 +13,6 @@ export const OrderSchema = new EntitySchema<Order>({
     finalAmount: { type: "number", columnType: "integer" },
     status: { type: "string" },
     createdAt: { type: "Date" },
+    couponCode: { type: "string", nullable: true },
   },
 });

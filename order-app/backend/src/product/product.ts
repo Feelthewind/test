@@ -1,4 +1,5 @@
 import { AppError } from "../error.js";
+import { AggregateRoot } from "../shared/domain/aggregate-root.js";
 
 export class ProductError extends AppError {}
 
@@ -9,13 +10,15 @@ export const ErrOutOfStock = () =>
 export const ErrInvalidAmount = () =>
   new ProductError("Invalid amount", "INVALID_AMOUNT");
 
-export class Product {
+export class Product extends AggregateRoot {
   constructor(
     public id: string,
     public name: string,
     public price: number,
     public stock: number,
-  ) {}
+  ) {
+    super();
+  }
 
   decreaseStock(amount: number): void {
     if (amount < 0) {

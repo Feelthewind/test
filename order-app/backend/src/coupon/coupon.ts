@@ -1,4 +1,5 @@
 import { AppError } from "../error.js";
+import { AggregateRoot } from "../shared/domain/aggregate-root.js";
 
 export class CouponError extends AppError {}
 
@@ -9,7 +10,7 @@ export const ErrCouponExpired = () =>
 export const ErrCouponUsed = () =>
   new CouponError("Coupon already used", "COUPON_USED");
 
-export class Coupon {
+export class Coupon extends AggregateRoot {
   constructor(
     public id: string,
     public code: string,
@@ -17,7 +18,9 @@ export class Coupon {
     public percent: number,
     public expiresAt: Date,
     public used: boolean,
-  ) {}
+  ) {
+    super();
+  }
 
   validate(now: Date = new Date()): void {
     if (this.expiresAt < now) {
